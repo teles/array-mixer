@@ -64,7 +64,7 @@ jobs:
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
             - name: Release
-              uses: teles/zero-release@v1.1.0
+              uses: zero-release/zero-release@v1.3.0
               id: release
               env:
                   ZERO_RELEASE_NPM_ACCESS: public
