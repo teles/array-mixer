@@ -7,6 +7,12 @@
 export type MixEntry<T> = readonly [count: number, items: readonly T[]];
 
 /**
+ * The item type produced by a list of entries: the union of the item types
+ * of every source.
+ */
+export type MixedItem<Entries extends readonly MixEntry<unknown>[]> = Entries[number][1][number];
+
+/**
  * Behavior when a source array runs out of fresh items before the result is full.
  *
  * - `"repeat"` (default): keep cycling from the start of the array.
@@ -140,6 +146,12 @@ const shuffleArray = <T>(arr: T[]): T[] => {
  */
 export function arrayMixer<T>(...args: MixEntry<T>[]): T[];
 export function arrayMixer<T>(...args: [...MixEntry<T>[], MixerOptions | undefined]): T[];
+export function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+    ...args: Entries
+): MixedItem<Entries>[];
+export function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+    ...args: [...Entries, MixerOptions | undefined]
+): MixedItem<Entries>[];
 export function arrayMixer<T>(...args: AnyMixArgs<T>): T[] {
     const last = args[args.length - 1];
     // A trailing `undefined` is an options argument that was not provided.
