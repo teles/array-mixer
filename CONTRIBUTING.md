@@ -1,6 +1,6 @@
 <h1 align="center">
   <br>
-   <img src="https://openclipart.org/image/480px/svg_to_png/287053/1505709521.png&disposition=attachment" alt="Logo ArrayMixer" title="Logo ArrayMixer by  cliparteles ( https://openclipart.org/user-detail/cliparteles )" />
+   <img src="./.readme/images/logo.png" alt="Logo ArrayMixer" title="Logo ArrayMixer by  cliparteles ( https://openclipart.org/user-detail/cliparteles )" />
   <br>
 </h1>
 
@@ -23,21 +23,38 @@ You may contribute in several ways like:
   * [Request a feature](#request-a-feature)
   * [Commit message](#commit-message)
   * [Code style](#code-style)
+  * [Releasing](#releasing)
 
 ## Developing ArrayMixer
 
-There is only one main source file in the project. It is the [/src/array-mixer.js](/src/array-mixer.js).
-The [/src/spec.js](/src/spec.js) is for now the only unit test file in the project.
+There is only one main source file in the project. It is [src/array-mixer.ts](src/array-mixer.ts).
+Its unit tests live in [src/array-mixer.test.ts](src/array-mixer.test.ts).
 
-The `release folder` includes the transpiled ES5 version of the source code, this folder is only avaliable in the []npm package](https://www.npmjs.com/package/array-mixer). 
+You need Node.js 22 or later and [pnpm](https://pnpm.io). Install the dependencies with:
+
+```bash
+pnpm install
+```
+
+| Command | What it does |
+|---------|--------------|
+| `pnpm typecheck` | Type-checks the project with TypeScript |
+| `pnpm test` | Runs the unit tests once |
+| `pnpm test:watch` | Runs the unit tests in watch mode |
+| `pnpm coverage` | Runs the unit tests and prints a coverage report |
+| `pnpm build` | Builds the ESM, CommonJS and UMD bundles and the type declarations |
+
+The `release` folder is created by `pnpm build`. It is not committed and is only available in the [npm package](https://www.npmjs.com/package/array-mixer).
 
 ## Running tests
 
 Run unit tests using this command:
 
 ```bash
-npm test
+pnpm test
 ```
+
+Every pull request runs the type check, the tests and the build on GitHub Actions.
 
 ## Reporting a bug
 
@@ -52,20 +69,31 @@ Would be nice to have some code showing how to reproduce the code, you may use [
 ## Request a feature
 
 Use the [GitHub issue tracker](https://github.com/teles/array-mixer/issues) to request a new feature.
-Keep in mind `ArrayMixer` intends to be a pure javascript library
+Keep in mind `ArrayMixer` intends to be a dependency-free library that works with any framework.
 Feel free to port it to your favorite framework, such as Angular or VueJs in a new repository.
-
 
 ## Commit message
 
-Commit messages should includes GitHub number reference and a imperative easy to understand sentence.
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), because the next version number is computed from them:
+
+| Commit | Release |
+|--------|---------|
+| `fix: ...` | patch |
+| `feat: ...` | minor |
+| `feat!: ...` or a `BREAKING CHANGE:` footer | major |
+| `chore: ...`, `docs: ...`, `test: ...` | none |
+
+Use an imperative easy to understand sentence and include the GitHub issue number when there is one.
 
 ## Code style
 
-Feel free to use ES2015 and ES2017 features.
-Be sure to correctly transpile the source code to ES5.
+The source is TypeScript in strict mode, and `pnpm typecheck` must pass.
+Use four spaces for indentation, double quotes and semicolons, like the existing code.
 
-`ArrayMixer` has its own [ESLint specifications](.eslint.yml) and they need to be followed. 
+## Releasing
+
+Releases are automated. When a pull request is merged into `main`, the Release workflow computes the next version from the commit messages, updates `CHANGELOG.md`, creates the tag and publishes the package to npm.
+Do not change the version in `package.json` by hand.
 
 Thank you for reading this.
 
