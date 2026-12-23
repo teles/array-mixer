@@ -45,7 +45,7 @@ pnpm install
 | `pnpm build` | Builds the ESM, CommonJS and UMD bundles and the type declarations |
 | `pnpm check:size` | Checks that the built bundles stay within their gzip budget |
 | `pnpm check:exports` | Checks that the built package resolves correctly for ESM and CommonJS consumers |
-| `pnpm readme` | Regenerates the block images used in the README (needs Node.js 22.18 or later) |
+| `pnpm readme` | Regenerates the animations of the README in `.readme/images/` (needs Node.js 22.18 or later) |
 
 The `release` folder is created by `pnpm build`. It is not committed and is only available in the [npm package](https://www.npmjs.com/package/array-mixer).
 
@@ -61,6 +61,8 @@ The pages in `docs/` and `playground/` are published to GitHub Pages by the `Pag
 | `pnpm site:css:check` | Fails when `site-assets/tailwind.css` is out of date |
 
 The logic of the playground that does not touch the page lives in `playground/logic.js` and is covered by `playground/logic.test.js`, which runs with the other unit tests.
+
+The animations in the README are drawn by `scripts/readme/` from what `arrayMixer` returns. A unit test fails when the files in `.readme/images/` differ from what `pnpm readme` writes, or when an animation shows a call the README does not. The single-letter tiles in that folder (`p0.svg`, `a0.svg` and so on) are no longer used here: they stay because the README published with 2.0.0 still points to them.
 
 The "Open this example in the playground" links in the README carry the setup of each example. A unit test reads them back, so when an example changes, open it in the playground, press "Copy link" and paste the new address.
 

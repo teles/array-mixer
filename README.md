@@ -14,58 +14,34 @@
   Powerful, dependency-free, and easy to use.
 </p>
 
+<p align="center">
+  <img src="./.readme/images/mixing.svg" width="760" alt="Animation of arrayMixer([2, photos], [1, ads]): two photos, then one ad, three times. The result is p1, p2, a1, p3, p4, a2, p5, p6, a3.">
+</p>
+
 ## Table of contents
 
-- [What's new in v1](#whats-new-in-v1)
-- [Upgrading from 1.x](#upgrading-from-1x)
-- [Documentation](#documentation)
 - [Installation](#installation)
-- [Playground](#playground)
 - [Quick start](#quick-start)
+- [Playground and docs](#playground-and-docs)
+- [Examples](#examples)
 - [API](#api)
   - [`arrayMixer(...entries, options?)`](#arraymixerentries-options)
   - [`MixEntry<T>`](#mixentryt)
   - [`MixerOptions`](#mixeroptions)
-- [Examples](#examples)
 - [TypeScript support](#typescript-support)
+- [Upgrading](#upgrading)
+  - [Upgrading from 1.x](#upgrading-from-1x)
+  - [Upgrading from 0.x](#upgrading-from-0x)
 - [Contributing](#contributing)
 - [License](#license)
-
-## What's new in v1
-
-The previous `ArrayMixer(aliases, sequence)` API based on a string mini-DSL (`["2C", "4M"]`) was replaced by a clean, type-safe tuple-based API:
-
-```ts
-// before (v0.x)
-ArrayMixer({ P: photos, A: ads }, ["2P", "1A"]);
-
-// after (v1.x)
-arrayMixer([2, photos], [1, ads]);
-```
-
-Why the change:
-
-- **No mini-DSL** — sequences are plain data, no string parsing.
-- **No aliases** — the source array is right there in the entry.
-- **Generic types** — the result type is inferred from the inputs.
-- **Options object** — opt into `limit`, `shuffle`, and `fill` strategies.
-
-## Upgrading from 1.x
-
-Version 2 changes two behaviors:
-
-- **Calls without `limit` return every item exactly once.** In 1.x, `arrayMixer([7, photos], [1, ads])` cycled whichever source ran out first, so some items came back twice while others were left out. To keep that behavior, pass `{ fill: "repeat" }`. Calls that set `limit` are not affected.
-- **Options are validated strictly.** An unknown option name, such as a mistyped `limt`, or an options argument that is not a plain object now throws a `TypeError` instead of being ignored.
-
-## Documentation
-
-Open the official docs page at [ArrayMixer Docs](https://teles.dev.br/array-mixer/docs/) for package manager commands, ESM, CommonJS, browser UMD, and TypeScript notes.
 
 ## Installation
 
 ```bash
-pnpm add array-mixer
+npm install array-mixer
 ```
+
+pnpm, yarn and bun work the same way.
 
 ```ts
 import { arrayMixer } from "array-mixer";
@@ -80,118 +56,42 @@ CommonJS, ESM, and a UMD bundle are all shipped. For a `<script>` tag:
 </script>
 ```
 
-## Playground
-
-Try the tuple API in the [ArrayMixer Playground](https://teles.dev.br/array-mixer/playground/).
-
 ## Quick start
 
-Given two arrays, `photos` (12 items) and `ads` (6 items):
+Each argument is a tuple `[count, items]`: how many items to take from that array on every round.
 
 ```ts
-photos.length === 12; // true
-ads.length === 6;     // true
+import { arrayMixer } from "array-mixer";
+
+const photos = ["p1", "p2", "p3", "p4", "p5", "p6"];
+const ads = ["a1", "a2", "a3"];
+
+arrayMixer([2, photos], [1, ads]);
+// => ["p1", "p2", "a1", "p3", "p4", "a2", "p5", "p6", "a3"]
 ```
 
-Interleave **2 photos** followed by **1 ad** until both arrays are consumed:
+Two photos, then one ad, and again until every item is used. This is the call the animation at the top shows.
 
-```ts
-const mixed = arrayMixer([2, photos], [1, ads]);
-```
+The arrays you pass in are not changed, and a call takes any number of tuples.
 
-`mixed` will contain:
+## Playground and docs
 
-<div>
-  <img src="./.readme/images/p0.svg" align="left">
-  <img src="./.readme/images/p1.svg" align="left">
-  <img src="./.readme/images/a0.svg" align="left">
-  <img src="./.readme/images/p2.svg" align="left">
-  <img src="./.readme/images/p3.svg" align="left">
-  <img src="./.readme/images/a1.svg" align="left">
-  <img src="./.readme/images/p4.svg" align="left">
-  <img src="./.readme/images/p5.svg" align="left">
-  <img src="./.readme/images/a2.svg" align="left">
-  <img src="./.readme/images/p6.svg" align="left">
-  <img src="./.readme/images/p7.svg" align="left">
-  <img src="./.readme/images/a3.svg" align="left">
-  <img src="./.readme/images/p8.svg" align="left">
-  <img src="./.readme/images/p9.svg" align="left">
-  <img src="./.readme/images/a4.svg" align="left">
-  <img src="./.readme/images/p10.svg" align="left">
-  <img src="./.readme/images/p11.svg" align="left">
-  <img src="./.readme/images/a5.svg" align="auto">
-</div>
-
-## API
-
-### `arrayMixer(...entries, options?)`
-
-Reorder one or more arrays into a single array by interleaving chunks of each.
-
-```ts
-function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
-  ...entries: Entries
-): MixedItem<Entries>[];
-function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
-  ...args: [...Entries, MixerOptions | undefined]
-): MixedItem<Entries>[];
-```
-
-`MixedItem<Entries>` is the union of the item types of every source. When all sources share one type `T`, the result is `T[]`.
-
-The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple. Passing `undefined` is the same as leaving it out.
-
-### `MixEntry<T>`
-
-```ts
-type MixEntry<T> = readonly [count: number, items: readonly T[]];
-```
-
-A tuple with two fields:
-
-- `count` — how many items of this group to emit per round. Must be a positive integer.
-- `items` — the source array.
-
-### `MixerOptions`
-
-```ts
-interface MixerOptions {
-  limit?: number;
-  shuffle?: boolean;
-  fill?: "repeat" | "skip" | "stop";
-  random?: () => number;
-}
-```
-
-| Option    | Default     | Description |
-|-----------|-------------|-------------|
-| `limit`   | sum of input lengths | Forces a fixed result length. Useful for infinite feeds. |
-| `shuffle` | `false`     | Shuffles each input array (Fisher–Yates) before mixing. Inputs are not mutated. |
-| `fill`    | `"repeat"` with `limit`, `"skip"` without | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
-| `random`  | `Math.random` | Random number generator used by `shuffle`. Must return a number in `[0, 1)`. Pass a seeded generator to get the same order on every call. |
-
-Without `limit`, the result contains every item of every source exactly once, even when the counts do not match the array sizes. With `limit`, sources cycle so the result reaches the requested length.
-
-An empty source is left out by `"repeat"` and `"skip"`. With `"stop"`, the result ends as soon as an empty source is reached.
-
-Invalid runtime input throws clear errors:
-
-- `count` must be a positive integer.
-- `limit`, when provided, must be a non-negative integer.
-- `fill`, when provided, must be `"repeat"`, `"skip"`, or `"stop"`.
-- `random`, when provided, must be a function that returns a number in `[0, 1)`.
-- `options` must be a plain object. A `Map`, a `Set`, a class instance or any other object throws.
-- Unknown option names, such as a mistyped `limt`, throw instead of being ignored.
+- [Playground](https://teles.dev.br/array-mixer/playground/): edit the arrays and the options, see the result round by round, and copy a link to your setup.
+- [Docs](https://teles.dev.br/array-mixer/docs/): package manager commands, ESM, CommonJS, browser UMD, and TypeScript notes.
 
 ## Examples
 
-Each example has a link that opens it in the playground with sample data, ready to tweak.
+Each example has a link that opens it in the playground with sample data, ready to tweak. The animations are drawn from the library's own output.
 
 ### 1) For every 7 photos display an ad
 
 ```ts
 arrayMixer([7, photos], [1, ads]);
 ```
+
+<p align="center">
+  <img src="./.readme/images/feed.svg" width="760" alt="Animation of a photo grid filled by arrayMixer([7, photos], [1, ads]): each row has seven photos followed by one ad.">
+</p>
 
 [Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=photos&c1=7&i1=photo-01,photo-02,photo-03,photo-04,photo-05,photo-06,photo-07,photo-08,photo-09,photo-10,photo-11,photo-12,photo-13,photo-14&n2=ads&c2=1&i2=ad-01,ad-02)
 
@@ -208,6 +108,12 @@ arrayMixer([4, paragraphs], [2, images]);
 ```ts
 arrayMixer([4, related], [2, sponsored], [2, related]);
 ```
+
+The same array can be used by more than one tuple: the second `related` tuple continues where the first one stopped.
+
+<p align="center">
+  <img src="./.readme/images/slots.svg" width="760" alt="Animation of a list of eight links filled by arrayMixer([4, related], [2, sponsored], [2, related]): related links 1 to 4, sponsored links in positions 5 and 6, then related links 5 and 6.">
+</p>
 
 [Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=related&c1=4&i1=related-01,related-02,related-03,related-04,related-05,related-06&n2=sponsored&c2=2&i2=sponsored-01,sponsored-02&c3=2&u3=1)
 
@@ -237,27 +143,13 @@ const mixed = arrayMixer([1, puppies], [1, kittens], [1, penguins]);
 arrayMixer([2, medium], [3, small], [1, large]);
 ```
 
-[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=medium&c1=2&i1=m0,m1,m2,m3,m4&n2=small&c2=3&i2=s0,s1,s2,s3,s4,s5,s6,s7,s8&n3=large&c3=1&i3=l0,l1,l2)
+<p align="center">
+  <img src="./.readme/images/gallery.svg" width="760" alt="Animation of a photo gallery filled by arrayMixer([2, medium], [3, small], [1, large]): each block has two medium photos, three small ones and one large. The last block has one medium photo, because only five were given.">
+</p>
 
-<div>
-  <img src="./.readme/images/m0.svg" align="left">
-  <img src="./.readme/images/m1.svg" align="left">
-  <img src="./.readme/images/s0.svg" align="left">
-  <img src="./.readme/images/s1.svg" align="left">
-  <img src="./.readme/images/s2.svg" align="left">
-  <img src="./.readme/images/l0.svg" align="left">
-  <img src="./.readme/images/m2.svg" align="left">
-  <img src="./.readme/images/m3.svg" align="left">
-  <img src="./.readme/images/s3.svg" align="left">
-  <img src="./.readme/images/s4.svg" align="left">
-  <img src="./.readme/images/s5.svg" align="left">
-  <img src="./.readme/images/l1.svg" align="left">
-  <img src="./.readme/images/m4.svg" align="left">
-  <img src="./.readme/images/s6.svg" align="left">
-  <img src="./.readme/images/s7.svg" align="left">
-  <img src="./.readme/images/s8.svg" align="left">
-  <img src="./.readme/images/l2.svg" align="auto">
-</div>
+With 5 medium, 9 small and 3 large photos, the last block has a single medium photo: without a `limit`, a source that runs out leaves the rotation and the others carry on.
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=medium&c1=2&i1=m0,m1,m2,m3,m4&n2=small&c2=3&i2=s0,s1,s2,s3,s4,s5,s6,s7,s8&n3=large&c3=1&i3=l0,l1,l2)
 
 ### 7) Cap an infinite feed with `limit`
 
@@ -325,6 +217,73 @@ arrayMixer([2, ads], [5, articles], { shuffle: true, random: seeded(42) });
 
 [Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=ads&c1=2&i1=ad-01,ad-02,ad-03,ad-04&n2=articles&c2=5&i2=article-01,article-02,article-03,article-04,article-05,article-06,article-07,article-08,article-09,article-10&seed=42)
 
+## API
+
+### `arrayMixer(...entries, options?)`
+
+Reorder one or more arrays into a single array by interleaving chunks of each.
+
+```ts
+function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+  ...entries: Entries
+): MixedItem<Entries>[];
+function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+  ...args: [...Entries, MixerOptions | undefined]
+): MixedItem<Entries>[];
+```
+
+`MixedItem<Entries>` is the union of the item types of every source. When all sources share one type `T`, the result is `T[]`.
+
+The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple. Passing `undefined` is the same as leaving it out.
+
+### `MixEntry<T>`
+
+```ts
+type MixEntry<T> = readonly [count: number, items: readonly T[]];
+```
+
+A tuple with two fields:
+
+- `count` — how many items of this group to emit per round. Must be a positive integer.
+- `items` — the source array.
+
+### `MixerOptions`
+
+```ts
+interface MixerOptions {
+  limit?: number;
+  shuffle?: boolean;
+  fill?: "repeat" | "skip" | "stop";
+  random?: () => number;
+}
+```
+
+| Option    | Default     | Description |
+|-----------|-------------|-------------|
+| `limit`   | sum of input lengths | Forces a fixed result length. Useful for infinite feeds. |
+| `shuffle` | `false`     | Shuffles each input array (Fisher–Yates) before mixing. Inputs are not mutated. |
+| `fill`    | `"repeat"` with `limit`, `"skip"` without | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
+| `random`  | `Math.random` | Random number generator used by `shuffle`. Must return a number in `[0, 1)`. Pass a seeded generator to get the same order on every call. |
+
+Without `limit`, the result contains every item of every source exactly once, even when the counts do not match the array sizes. With `limit`, sources cycle so the result reaches the requested length.
+
+An empty source is left out by `"repeat"` and `"skip"`. With `"stop"`, the result ends as soon as an empty source is reached.
+
+The three strategies on the same call, where `photos` and `ads` have 3 items each:
+
+<p align="center">
+  <img src="./.readme/images/fill.svg" width="760" alt="Animation of the three fill strategies for arrayMixer([2, photos], [1, ads], { limit: 9, fill }) with 3 photos and 3 ads. repeat gives 9 items: p1, p2, a1, p3, p1, a2, p2, p3, a3. skip gives 6 items: p1, p2, a1, p3, a2, a3. stop gives 4 items: p1, p2, a1, p3.">
+</p>
+
+Invalid runtime input throws clear errors:
+
+- `count` must be a positive integer.
+- `limit`, when provided, must be a non-negative integer.
+- `fill`, when provided, must be `"repeat"`, `"skip"`, or `"stop"`.
+- `random`, when provided, must be a function that returns a number in `[0, 1)`.
+- `options` must be a plain object. A `Map`, a `Set`, a class instance or any other object throws.
+- Unknown option names, such as a mistyped `limt`, throw instead of being ignored.
+
 ## TypeScript support
 
 The result type is inferred from the inputs:
@@ -352,6 +311,34 @@ for (const item of feed) {
 ```
 
 An explicit item type still works: `arrayMixer<Photo | Ad>([2, photos], [1, ads])`.
+
+## Upgrading
+
+### Upgrading from 1.x
+
+Version 2 changes two behaviors:
+
+- **Calls without `limit` return every item exactly once.** In 1.x, `arrayMixer([7, photos], [1, ads])` cycled whichever source ran out first, so some items came back twice while others were left out. To keep that behavior, pass `{ fill: "repeat" }`. Calls that set `limit` are not affected.
+- **Options are validated strictly.** An unknown option name, such as a mistyped `limt`, or an options argument that is not a plain object now throws a `TypeError` instead of being ignored.
+
+### Upgrading from 0.x
+
+The previous `ArrayMixer(aliases, sequence)` API based on a string mini-DSL (`["2C", "4M"]`) was replaced by a clean, type-safe tuple-based API:
+
+```ts
+// before (v0.x)
+ArrayMixer({ P: photos, A: ads }, ["2P", "1A"]);
+
+// after (v1.x)
+arrayMixer([2, photos], [1, ads]);
+```
+
+Why the change:
+
+- **No mini-DSL** — sequences are plain data, no string parsing.
+- **No aliases** — the source array is right there in the entry.
+- **Generic types** — the result type is inferred from the inputs.
+- **Options object** — opt into `limit`, `shuffle`, and `fill` strategies.
 
 ## Contributing
 
