@@ -375,20 +375,40 @@
                 No output yet. Add items or adjust the options.
               </div>
               <div v-else class="checker min-h-36 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span v-for="({ item, startsRound }, index) in visualItems" :key="`${item.groupKey}-${item.value}-${index}-${shuffleNonce}`" class="contents">
-                    <span
-                      v-show="startsRound"
-                      class="mx-1 h-10 w-px bg-slate-300 dark:bg-slate-700"
-                      aria-hidden="true"
-                    ></span>
-                    <span
-                      class="inline-flex min-h-10 min-w-10 max-w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-black shadow-block dark:shadow-none"
-                      :class="palette(item.sourceIndex).token"
-                      :title="item.sourceName"
-                    >{{ item.value }}</span>
-                  </span>
-                </div>
+                <ol class="space-y-2">
+                  <li
+                    v-for="(round, roundIndex) in roundView.rounds"
+                    :key="`${roundIndex}-${shuffleNonce}`"
+                    class="relative flex items-start gap-3"
+                    :class="roundIndex > 0 ? 'pt-2' : ''"
+                  >
+                    <span v-if="roundIndex > 0" class="absolute inset-x-0 top-0 h-px bg-slate-300 dark:bg-slate-700" aria-hidden="true"></span>
+                    <span class="flex h-10 w-5 shrink-0 items-center justify-end font-mono text-xs font-bold text-slate-500 dark:text-slate-400"><span class="sr-only">Round </span>{{ roundIndex + 1 }}</span>
+                    <span class="flex min-w-0 flex-wrap items-center gap-2">
+                      <template v-for="part in round" :key="part.entry">
+                        <span v-for="({ item, repeated }, index) in part.items" :key="index" class="inline-flex max-w-full rounded-lg shadow-block dark:shadow-none">
+                          <span
+                            class="inline-flex min-h-10 min-w-10 max-w-full items-center justify-center px-3 py-2 text-center text-sm font-black"
+                            :class="[palette(item.sourceIndex).token, repeated ? 'rounded-l-lg' : 'rounded-lg']"
+                            :title="item.sourceName"
+                          >{{ item.value }}</span>
+                          <span
+                            v-if="repeated"
+                            role="img"
+                            aria-label="repeat"
+                            class="inline-flex items-center rounded-r-lg border border-l-0 border-slate-400 bg-white px-1.5 text-sm font-black text-slate-700 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-200"
+                          >↻</span>
+                        </span>
+                        <span
+                          v-if="part.ranOut"
+                          class="inline-flex min-h-10 items-center rounded-lg border border-dashed border-slate-400 bg-white/80 px-2 text-xs font-bold text-slate-700 dark:border-slate-500 dark:bg-slate-900/80 dark:text-slate-200"
+                        >{{ parsedEntries[part.entry].name }} ran out</span>
+                      </template>
+                    </span>
+                  </li>
+                </ol>
+                <p class="mt-3 border-t border-slate-300 pt-3 text-sm font-semibold leading-6 text-slate-700 dark:border-slate-700 dark:text-slate-200">{{ endingText }}</p>
+                <p v-if="hasRepeats" class="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">↻ marks an item that had already been emitted.</p>
               </div>
             </section>
 
@@ -419,7 +439,7 @@
   </main>
 
   <script type="module">
-    import { splitRounds } from "./logic.js";
+    import { describeRounds } from "./logic.js";
 
     window.addEventListener("load", () => {
       const { createApp } = Vue;
@@ -639,8 +659,8 @@
           patternSummary() {
             const pattern = this.parsedEntries
               .map((entry) => `${entry.count} ${entry.name}`)
-              .join(" -> ");
-            return `${pattern || "No sources"} -> ${this.effectiveFill}`;
+              .join(" \u2192 ");
+            return `${pattern || "No sources"} \u2192 ${this.effectiveFill}`;
           },
 
           mixed() {
@@ -674,24 +694,39 @@
             return ArrayMixer.arrayMixer(...entries, options);
           },
 
-          // The result grouped by pass over the pattern.
           activePreset() {
             return this.presets.find((preset) => preset.id === this.selectedPreset);
           },
 
-          rounds() {
-            return splitRounds(
-              this.parsedEntries.map((entry) => ({ source: entry.groupKey, count: entry.count })),
-              this.mixed,
-              (item) => item.groupKey,
-            );
+          // The result round by round, with what a flat list does not show.
+          roundView() {
+            return describeRounds({
+              pattern: this.parsedEntries.map((entry) => ({ source: entry.groupKey, count: entry.count })),
+              result: this.mixed,
+              sourceOf: (item) => item.groupKey,
+              sizes: new Map(this.parsedEntries.map((entry) => [entry.groupKey, entry.items.length])),
+              fill: this.effectiveFill,
+              limit: this.limitEnabled ? Number(this.limitValue) : undefined,
+            });
           },
 
-          // The items in output order, each one knowing whether it opens a round.
-          visualItems() {
-            return this.rounds.flatMap((round, roundIndex) => round
-              .flatMap((part) => part.items)
-              .map((item, index) => ({ item, startsRound: roundIndex > 0 && index === 0 })));
+          hasRepeats() {
+            return this.roundView.rounds.some((round) => round.some((part) => part.items.some((entry) => entry.repeated)));
+          },
+
+          endingText() {
+            const { reason, source } = this.roundView.ending;
+            const limit = Number(this.limitValue);
+            const stopper = this.parsedEntries.find((entry) => entry.groupKey === source);
+            const reasons = {
+              complete: "every item was emitted once.",
+              limit: `the limit of ${limit} was reached.`,
+              "default-length": `without a limit the result is as long as all the sources together (${this.totalItems}).`,
+              stopped: `${stopper ? stopper.name : "a source"} ran out and fill is stop${this.limitEnabled ? `, before the limit of ${limit}` : ""}.`,
+              exhausted: `every source ran out before the limit of ${limit}.`,
+            };
+
+            return `Ended after ${this.mixed.length} item${this.mixed.length === 1 ? "" : "s"}: ${reasons[reason]}`;
           },
 
           outputMeta() {
