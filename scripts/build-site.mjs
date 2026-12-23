@@ -74,11 +74,22 @@ for (const [target, source] of Object.entries(files)) {
 // its content (`tailwind.css?v=1a2b3c4d5e`). Browsers and the CDN keep stylesheets and
 // scripts for hours and pages for minutes: without this, a returning visitor gets the
 // new page with the files of the previous deploy.
-const fingerprints = new Map(
-    Object.entries(files)
-        .filter(([target]) => !(target in pages))
-        .map(([target, source]) => [target, createHash("sha256").update(readFileSync(source)).digest("hex").slice(0, 10)]),
-);
+const fingerprintOf = (content) => createHash("sha256").update(content).digest("hex").slice(0, 10);
+
+const fingerprints = new Map([
+    ["playground/logic.js", fingerprintOf(readFileSync("playground/logic.js"))],
+    ["site-assets/site.css", fingerprintOf(readFileSync("site-assets/site.css"))],
+    ["site-assets/tailwind.css", fingerprintOf(readFileSync("site-assets/tailwind.css"))],
+    ["site-assets/logo.png", fingerprintOf(readFileSync(".readme/images/logo.png"))],
+    ["release/array-mixer.umd.js", fingerprintOf(readFileSync("release/array-mixer.umd.js"))],
+]);
+
+// Every published file that is not a page must be in the list above.
+const unmarked = Object.keys(files).filter((target) => !(target in pages) && !fingerprints.has(target));
+
+if (unmarked.length > 0) {
+    throw new Error(`These files are published without a fingerprint, add them to the list in this script:\n  ${unmarked.join("\n  ")}`);
+}
 
 /** A reference as the published page writes it: with the fingerprint when it loads a file, unchanged when it links to a page. */
 const withFingerprint = (page, reference) => {
@@ -91,11 +102,12 @@ const withFingerprint = (page, reference) => {
 // kept as they are, so code samples stay untouched.
 const references = /`[^`]*`|(\s(?:src|href|from)\s*=?\s*")([^"#:]+)"/gs;
 
-for (const [page, html] of Object.entries(pages)) {
-    writeFileSync(
-        posix.join("_site", page),
-        html.replace(references, (match, opening, reference) => (reference ? `${opening}${withFingerprint(page, reference)}"` : match)),
-    );
-}
+/** A page as it is published: each file it loads is referred to by its fingerprinted address. */
+const publishedPage = (page, html) =>
+    html.replace(references, (match, opening, reference) => (reference ? `${opening}${withFingerprint(page, reference)}"` : match));
+
+writeFileSync("_site/index.html", publishedPage("index.html", home));
+writeFileSync("_site/docs/index.html", publishedPage("docs/index.html", pages["docs/index.html"]));
+writeFileSync("_site/playground/index.html", publishedPage("playground/index.html", pages["playground/index.html"]));
 
 process.stdout.write(`Site ready in _site/ (${published.size} files, local references checked, ${fingerprints.size} fingerprinted).\n`);
