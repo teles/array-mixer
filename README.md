@@ -59,7 +59,7 @@ Version 2 changes two behaviors:
 
 ## Documentation
 
-Open the official docs page at [ArrayMixer Docs](./docs/) for package manager commands, ESM, CommonJS, browser UMD, and TypeScript notes.
+Open the official docs page at [ArrayMixer Docs](https://teles.dev.br/array-mixer/docs/) for package manager commands, ESM, CommonJS, browser UMD, and TypeScript notes.
 
 ## Installation
 
@@ -82,7 +82,7 @@ CommonJS, ESM, and a UMD bundle are all shipped. For a `<script>` tag:
 
 ## Playground
 
-Try the tuple API in the [ArrayMixer Playground](./playground/).
+Try the tuple API in the [ArrayMixer Playground](https://teles.dev.br/array-mixer/playground/).
 
 ## Quick start
 

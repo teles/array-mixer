@@ -39,6 +39,10 @@
         "typecheck": "tsc --noEmit",
         "check:exports": "pnpm dlx @arethetypeswrong/cli@0.18.6 --pack .",
         "check:size": "node scripts/check-size.mjs",
+        "site:css": "node scripts/site-css.mjs",
+        "site:css:check": "node scripts/site-css.mjs --check",
+        "site:build": "node scripts/build-site.mjs",
+        "site:preview": "vite preview --outDir _site",
         "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build",
         "readme": "node ./.readme/generateImages.ts"
     },
