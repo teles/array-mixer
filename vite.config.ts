@@ -15,7 +15,7 @@ export default defineConfig({
         emptyOutDir: true,
     },
     test: {
-        include: ["src/**/*.test.ts", "playground/**/*.test.js"],
+        include: ["src/**/*.test.ts", "playground/**/*.test.js", "scripts/**/*.test.mjs"],
         coverage: {
             provider: "v8",
             include: ["src/array-mixer.ts", "playground/logic.js"],

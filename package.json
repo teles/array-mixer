@@ -44,7 +44,7 @@
         "site:build": "node scripts/build-site.mjs",
         "site:preview": "vite preview --outDir _site",
         "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build",
-        "readme": "node ./.readme/generateImages.ts"
+        "readme": "node scripts/readme-animations.mjs"
     },
     "repository": {
         "type": "git",
