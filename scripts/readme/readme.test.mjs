@@ -69,8 +69,13 @@ describe("the animations of the README", () => {
 });
 
 describe("the README", () => {
+    // The text alternative of each animation the README shows, by file name.
+    const shown = new Map(
+        [...readme.matchAll(/<img src="\.\/\.readme\/images\/([\w.]+)" width="760" alt="([^"]*)">/g)].map(([, name, alt]) => [name, alt]),
+    );
+
     test.each(names)("shows %s with a text alternative", (name) => {
-        expect(readme).toMatch(new RegExp(`<img src="\\./\\.readme/images/${name.replace(".", "\\.")}" width="760" alt="[^"]{40,}">`));
+        expect(String(shown.get(name)).length).toBeGreaterThan(40);
     });
 
     test.each([
