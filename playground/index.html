@@ -453,7 +453,7 @@
               summary: "A classic feed monetization rhythm.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "repeat", shuffle: false },
+              options: { fill: "skip", shuffle: false },
               entries: [
                 createSource("photos", 2, ["photo-01", "photo-02", "photo-03", "photo-04", "photo-05", "photo-06"]),
                 createSource("ads", 1, ["ad-01", "ad-02", "ad-03"]),
@@ -465,7 +465,7 @@
               summary: "Editorial blocks with gallery breaks.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "repeat", shuffle: false },
+              options: { fill: "skip", shuffle: false },
               entries: [
                 createSource("paragraphs", 4, ["intro", "context", "quote", "detail", "analysis", "wrap-up", "notes", "links"]),
                 createSource("media", 2, ["image-01", "image-02", "image-03", "image-04"]),
@@ -477,7 +477,7 @@
               summary: "Reuse the same array in two positions.",
               limitEnabled: false,
               limitValue: 14,
-              options: { fill: "repeat", shuffle: false },
+              options: { fill: "skip", shuffle: false },
               entries: [
                 createSource("related", 4, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"], "related-shared"),
                 createSource("sponsored", 2, ["sponsor-01", "sponsor-02", "sponsor-03", "sponsor-04"]),
@@ -676,7 +676,9 @@
             const optionParts = [];
             if (this.limitEnabled) optionParts.push(`limit: ${this.isValidLimit(this.limitValue) ? Number(this.limitValue) : this.targetLength}`);
             if (this.options.shuffle) optionParts.push("shuffle: true");
-            if (this.options.fill !== "repeat") optionParts.push(`fill: "${this.options.fill}"`);
+            // The library defaults to "repeat" with a limit and to "skip" without one.
+            const defaultFill = this.limitEnabled ? "repeat" : "skip";
+            if (this.options.fill !== defaultFill) optionParts.push(`fill: "${this.options.fill}"`);
 
             const optionsArg = optionParts.length ? [`  { ${optionParts.join(", ")} }`] : [];
             const args = tupleArgs.concat(optionsArg).join(",\n");
