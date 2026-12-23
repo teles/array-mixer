@@ -111,3 +111,45 @@ export function describeRounds({ pattern, result, sourceOf, sizes, fill, limit }
 
     return { rounds, ending: { reason: limit === undefined ? "default-length" : "limit" } };
 }
+
+/** The largest seed the generator tells apart: it keeps 32 bits of state. */
+export const MAX_SEED = 0xFFFFFFFF;
+
+/**
+ * A small seeded generator (mulberry32), to pass as the `random` option:
+ * the same seed always gives the same sequence, and so the same shuffle.
+ *
+ * @param {number} seed An integer from 0 to MAX_SEED.
+ * @returns {() => number} A function that returns numbers in [0, 1).
+ */
+export function seededRandom(seed) {
+    let state = seed;
+
+    return () => {
+        state = (state + 0x6D2B79F5) | 0;
+        let value = Math.imul(state ^ (state >>> 15), state | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/**
+ * The source of the same generator, for the code sample: it declares `random`.
+ * It has no type annotations, so it is valid as JavaScript and as TypeScript.
+ *
+ * @param {number} seed An integer from 0 to MAX_SEED.
+ * @returns {string} Code that declares `seed` and `random`.
+ */
+export function seededRandomCode(seed) {
+    return [
+        "// Seeded generator (mulberry32): the same seed always gives the same order.",
+        `let seed = ${seed};`,
+        "const random = () => {",
+        "  seed = (seed + 0x6D2B79F5) | 0;",
+        "  let value = Math.imul(seed ^ (seed >>> 15), seed | 1);",
+        "  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);",
+        "  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;",
+        "};",
+    ].join("\n");
+}
