@@ -121,11 +121,15 @@ const mixed = arrayMixer([2, photos], [1, ads]);
 Reorder one or more arrays into a single array by interleaving chunks of each.
 
 ```ts
-function arrayMixer<T>(...entries: MixEntry<T>[]): T[];
-function arrayMixer<T>(
-  ...args: [...MixEntry<T>[], MixerOptions | undefined]
-): T[];
+function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+  ...entries: Entries
+): MixedItem<Entries>[];
+function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+  ...args: [...Entries, MixerOptions | undefined]
+): MixedItem<Entries>[];
 ```
+
+`MixedItem<Entries>` is the union of the item types of every source. When all sources share one type `T`, the result is `T[]`.
 
 The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple. Passing `undefined` is the same as leaving it out.
 
@@ -269,14 +273,26 @@ The result type is inferred from the inputs:
 ```ts
 const mixed = arrayMixer([2, ["red", "blue"]], [1, ["cat", "dog"]]);
 // mixed: string[]
+```
 
-interface Photo { url: string }
+Sources of different types produce a union, so a discriminated union can be narrowed as usual:
+
+```ts
+interface Photo { kind: "photo"; url: string }
+interface Ad { kind: "ad"; sponsor: string }
+
 const photos: Photo[] = [/* ... */];
-const ads: Photo[] = [/* ... */];
+const ads: Ad[] = [/* ... */];
 
 const feed = arrayMixer([2, photos], [1, ads]);
-// feed: Photo[]
+// feed: (Photo | Ad)[]
+
+for (const item of feed) {
+  if (item.kind === "ad") console.log(item.sponsor);
+}
 ```
+
+An explicit item type still works: `arrayMixer<Photo | Ad>([2, photos], [1, ads])`.
 
 ## Contributing
 

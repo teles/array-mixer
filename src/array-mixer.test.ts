@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, expectTypeOf, test, vi } from "vitest";
 import { arrayMixer, type MixerOptions } from "./array-mixer";
 
 const colors = ["Amber", "Blue", "Cyan", "Dim Gray", "Emerald"];
@@ -239,5 +239,66 @@ describe("arrayMixer (options argument)", () => {
         expect(() => arrayMixer([1, colors], null as never)).toThrow(
             "arrayMixer entry at index 1 must be a [count, items] tuple.",
         );
+    });
+});
+
+describe("arrayMixer (types)", () => {
+    type Photo = { kind: "photo"; url: string };
+    type Ad = { kind: "ad"; sponsor: string };
+
+    const photos: Photo[] = [
+        { kind: "photo", url: "/1.jpg" },
+        { kind: "photo", url: "/2.jpg" },
+    ];
+    const ads: Ad[] = [{ kind: "ad", sponsor: "ACME" }];
+
+    test("infers the union of the item types of every source", () => {
+        const feed = arrayMixer([2, photos], [1, ads]);
+        expectTypeOf(feed).toEqualTypeOf<(Photo | Ad)[]>();
+        expect(feed).toEqual([photos[0], photos[1], ads[0]]);
+
+        const primitives = arrayMixer([1, ["a"]], [1, [1]], [1, [true]]);
+        expectTypeOf(primitives).toEqualTypeOf<(string | number | boolean)[]>();
+        expect(primitives).toEqual(["a", 1, true]);
+    });
+
+    test("keeps the union when options are passed", () => {
+        const feed = arrayMixer([2, photos], [1, ads], { limit: 2 });
+        expectTypeOf(feed).toEqualTypeOf<(Photo | Ad)[]>();
+        expect(feed).toEqual(photos);
+
+        const noOptions: MixerOptions | undefined = undefined;
+        expectTypeOf(arrayMixer([2, photos], [1, ads], noOptions)).toEqualTypeOf<(Photo | Ad)[]>();
+    });
+
+    test("keeps a single item type when every source has the same type", () => {
+        expectTypeOf(arrayMixer([1, colors], [2, animals])).toEqualTypeOf<string[]>();
+        expectTypeOf(arrayMixer([1, colors], { shuffle: true })).toEqualTypeOf<string[]>();
+    });
+
+    test("still accepts an explicit item type", () => {
+        const feed = arrayMixer<Photo | Ad>([2, photos], [1, ads]);
+        expectTypeOf(feed).toEqualTypeOf<(Photo | Ad)[]>();
+    });
+
+    test("infers from entries that are built dynamically", () => {
+        const entries: Array<[number, string[]] | [number, number[]]> = [[1, ["a"]], [1, [1]]];
+        expectTypeOf(arrayMixer(...entries)).toEqualTypeOf<(string | number)[]>();
+        expectTypeOf(arrayMixer(...entries, { limit: 1 })).toEqualTypeOf<(string | number)[]>();
+    });
+
+    test("rejects malformed calls at compile time", () => {
+        expect(() => {
+            // @ts-expect-error the count must be a number
+            arrayMixer(["2", photos], [1, ads]);
+        }).toThrow(RangeError);
+        expect(() => {
+            // @ts-expect-error the items must be an array
+            arrayMixer([2, "photos"], [1, ads]);
+        }).toThrow(TypeError);
+        expect(() => {
+            // @ts-expect-error option names are checked
+            arrayMixer([2, photos], [1, ads], { limt: 3 });
+        }).toThrow(TypeError);
     });
 });
