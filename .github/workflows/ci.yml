@@ -35,3 +35,6 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+      - name: Check package exports and types
+        run: pnpm run check:exports
