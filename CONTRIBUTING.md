@@ -43,6 +43,7 @@ pnpm install
 | `pnpm test:watch` | Runs the unit tests in watch mode |
 | `pnpm coverage` | Runs the unit tests and prints a coverage report |
 | `pnpm build` | Builds the ESM, CommonJS and UMD bundles and the type declarations |
+| `pnpm readme` | Regenerates the block images used in the README (needs Node.js 22.18 or later) |
 
 The `release` folder is created by `pnpm build`. It is not committed and is only available in the [npm package](https://www.npmjs.com/package/array-mixer).
 
