@@ -17,6 +17,7 @@
 ## Table of contents
 
 - [What's new in v1](#whats-new-in-v1)
+- [Upgrading from 1.x](#upgrading-from-1x)
 - [Documentation](#documentation)
 - [Installation](#installation)
 - [Playground](#playground)
@@ -48,6 +49,13 @@ Why the change:
 - **No aliases** — the source array is right there in the entry.
 - **Generic types** — the result type is inferred from the inputs.
 - **Options object** — opt into `limit`, `shuffle`, and `fill` strategies.
+
+## Upgrading from 1.x
+
+Version 2 changes two behaviors:
+
+- **Calls without `limit` return every item exactly once.** In 1.x, `arrayMixer([7, photos], [1, ads])` cycled whichever source ran out first, so some items came back twice while others were left out. To keep that behavior, pass `{ fill: "repeat" }`. Calls that set `limit` are not affected.
+- **Options are validated strictly.** An unknown option name, such as a mistyped `limt`, or an options argument that is not a plain object now throws a `TypeError` instead of being ignored.
 
 ## Documentation
 
@@ -159,8 +167,10 @@ interface MixerOptions {
 |-----------|-------------|-------------|
 | `limit`   | sum of input lengths | Forces a fixed result length. Useful for infinite feeds. |
 | `shuffle` | `false`     | Shuffles each input array (Fisher–Yates) before mixing. Inputs are not mutated. |
-| `fill`    | `"repeat"`  | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
+| `fill`    | `"repeat"` with `limit`, `"skip"` without | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
 | `random`  | `Math.random` | Random number generator used by `shuffle`. Must return a number in `[0, 1)`. Pass a seeded generator to get the same order on every call. |
+
+Without `limit`, the result contains every item of every source exactly once, even when the counts do not match the array sizes. With `limit`, sources cycle so the result reaches the requested length.
 
 Invalid runtime input throws clear errors:
 
@@ -239,7 +249,7 @@ arrayMixer([2, medium], [3, small], [1, large]);
 arrayMixer([3, articles], [1, ads], { limit: 20 });
 ```
 
-The result is exactly 20 items long; arrays cycle as needed (`fill: "repeat"` is the default).
+The result is exactly 20 items long; arrays cycle as needed (`fill: "repeat"` is the default when `limit` is set).
 
 ### 8) Stop when any source runs out
 
@@ -254,14 +264,18 @@ arrayMixer(
 
 ### 9) Drop exhausted groups, keep the rest going
 
+This is the default when `limit` is not set. Together with a `limit`, ask for it explicitly:
+
 ```ts
 arrayMixer(
   [1, ["a", "b"]],
   [1, ["x", "y", "z", "w"]],
-  { fill: "skip" },
+  { fill: "skip", limit: 10 },
 );
 // => ["a", "x", "b", "y", "z", "w"]
 ```
+
+The result has 6 items instead of 10, because nothing is left to emit.
 
 ### 10) Shuffle each source before mixing
 

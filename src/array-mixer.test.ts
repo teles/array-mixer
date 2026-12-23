@@ -81,6 +81,52 @@ describe("arrayMixer (core)", () => {
     });
 });
 
+describe("arrayMixer (default fill)", () => {
+    const photos = ["p0", "p1", "p2"];
+    const ads = ["ad0", "ad1"];
+
+    test("without limit, emits every item exactly once when the ratios do not match", () => {
+        expect(arrayMixer([7, photos], [1, ads])).toEqual(["p0", "p1", "p2", "ad0", "ad1"]);
+        expect(arrayMixer([1, ["a", "b", "c", "d", "e", "f"]], [1, ["X"]])).toEqual(
+            ["a", "X", "b", "c", "d", "e", "f"],
+        );
+    });
+
+    test("without limit, the result is a permutation of the inputs for any counts and sizes", () => {
+        const range = (prefix: string, length: number) =>
+            Array.from({ length }, (_, index) => `${prefix}${index}`);
+
+        for (let sizeA = 1; sizeA <= 6; sizeA++) {
+            for (let sizeB = 1; sizeB <= 6; sizeB++) {
+                for (let countA = 1; countA <= 4; countA++) {
+                    for (let countB = 1; countB <= 4; countB++) {
+                        const a = range("a", sizeA);
+                        const b = range("b", sizeB);
+                        const mixed = arrayMixer([countA, a], [countB, b]);
+                        expect([...mixed].sort()).toEqual([...a, ...b].sort());
+                    }
+                }
+            }
+        }
+    });
+
+    test("with limit, sources cycle to reach the requested length", () => {
+        expect(arrayMixer([7, photos], [1, ads], { limit: 8 })).toEqual(
+            ["p0", "p1", "p2", "p0", "p1", "p2", "p0", "ad0"],
+        );
+    });
+
+    test("an explicit fill always wins over the default", () => {
+        expect(arrayMixer([7, photos], [1, ads], { fill: "repeat" })).toEqual(
+            ["p0", "p1", "p2", "p0", "p1"],
+        );
+        expect(arrayMixer([1, [1, 2]], [1, [9]], { fill: "skip", limit: 6 })).toEqual([1, 9, 2]);
+        expect(arrayMixer([2, photos], [1, ads], { fill: "stop" })).toEqual(
+            ["p0", "p1", "ad0", "p2"],
+        );
+    });
+});
+
 describe("arrayMixer (options)", () => {
     test("limit forces a fixed result length", () => {
         const mixed = arrayMixer([2, colors], [1, animals], { limit: 6 });

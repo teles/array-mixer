@@ -15,8 +15,8 @@ export type MixedItem<Entries extends readonly MixEntry<unknown>[]> = Entries[nu
 /**
  * Behavior when a source array runs out of fresh items before the result is full.
  *
- * - `"repeat"` (default): keep cycling from the start of the array.
- * - `"skip"`: stop emitting from that group; continue with the others.
+ * - `"repeat"`: keep cycling from the start of the array. Default when `limit` is set.
+ * - `"skip"`: stop emitting from that group; continue with the others. Default otherwise.
  * - `"stop"`: end the result immediately.
  */
 export type FillStrategy = "repeat" | "skip" | "stop";
@@ -26,7 +26,11 @@ export interface MixerOptions {
     limit?: number;
     /** Shuffle each input array (Fisher-Yates) before mixing. Original arrays are not mutated. */
     shuffle?: boolean;
-    /** What to do when an entry's source array is exhausted. Defaults to `"repeat"`. */
+    /**
+     * What to do when an entry's source array is exhausted. Defaults to
+     * `"repeat"` when `limit` is set, and to `"skip"` otherwise, so that a call
+     * without `limit` returns every item exactly once.
+     */
     fill?: FillStrategy;
     /**
      * Random number generator used by `shuffle`. It must return a number in
@@ -186,7 +190,9 @@ export function arrayMixer<T>(...args: AnyMixArgs<T>): T[] {
 
     if (entries.length === 0) return [];
 
-    const fill: FillStrategy = options.fill ?? "repeat";
+    // Cycling a source only makes sense when the caller asked for a fixed
+    // length. Without `limit`, every item is emitted exactly once.
+    const fill: FillStrategy = options.fill ?? (options.limit === undefined ? "skip" : "repeat");
 
     // State is keyed by source array identity, so repeating the same array on
     // multiple entries continues consuming where the previous entry stopped.
