@@ -5,25 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>ArrayMixer Docs</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-            display: ["Space Grotesk", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-            mono: ["JetBrains Mono", "SFMono-Regular", "Consolas", "monospace"],
-          },
-          boxShadow: {
-            block: "0 3px 0 rgba(15, 23, 42, 0.14)",
-            blockStrong: "0 5px 0 rgba(15, 23, 42, 0.18)",
-          },
-        },
-      },
-    };
-
     try {
       const savedTheme = localStorage.getItem("arrayMixerSiteTheme");
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -39,14 +21,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../site-assets/site.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+  <link rel="stylesheet" href="../site-assets/tailwind.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/vue@3.5.48/dist/vue.global.prod.js" integrity="sha384-MEKlxmyEkre22xYo0/89HAPNUXQBZzPuW+vG+2gDdv9wGGt0pIVOINMTvMcZBCuy" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen overflow-x-hidden bg-slate-50 font-sans text-slate-950 antialiased transition-colors dark:bg-slate-950 dark:text-slate-50">
   <main id="app" v-cloak class="min-h-screen">
     <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl transition-colors dark:border-slate-800 dark:bg-slate-950/90">
       <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <a href="../docs/" class="flex min-w-0 items-center gap-3" aria-label="ArrayMixer docs">
-          <img src="../.readme/images/logo.png" alt="ArrayMixer" class="h-10 w-auto shrink-0">
+          <img src="../site-assets/logo.png" alt="ArrayMixer" class="h-10 w-auto shrink-0">
           <span class="min-w-0">
             <span class="block truncate font-display text-xl font-bold text-slate-950 dark:text-slate-50">ArrayMixer</span>
             <span class="hidden truncate text-xs font-semibold text-slate-500 dark:text-slate-400 sm:block">tuple-based array interleaving</span>

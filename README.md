@@ -10,13 +10,14 @@
 </p>
 
 <p align="center">
-  <strong>ArrayMixer</strong> is a tiny TypeScript-friendly utility (&lt; 1&nbsp;kB gzipped) for interleaving any number of arrays in a fully customizable order.<br>
+  <strong>ArrayMixer</strong> is a tiny TypeScript-friendly utility (about 1.3&nbsp;kB gzipped) for interleaving any number of arrays in a fully customizable order.<br>
   Powerful, dependency-free, and easy to use.
 </p>
 
 ## Table of contents
 
 - [What's new in v1](#whats-new-in-v1)
+- [Upgrading from 1.x](#upgrading-from-1x)
 - [Documentation](#documentation)
 - [Installation](#installation)
 - [Playground](#playground)
@@ -49,9 +50,16 @@ Why the change:
 - **Generic types** — the result type is inferred from the inputs.
 - **Options object** — opt into `limit`, `shuffle`, and `fill` strategies.
 
+## Upgrading from 1.x
+
+Version 2 changes two behaviors:
+
+- **Calls without `limit` return every item exactly once.** In 1.x, `arrayMixer([7, photos], [1, ads])` cycled whichever source ran out first, so some items came back twice while others were left out. To keep that behavior, pass `{ fill: "repeat" }`. Calls that set `limit` are not affected.
+- **Options are validated strictly.** An unknown option name, such as a mistyped `limt`, or an options argument that is not a plain object now throws a `TypeError` instead of being ignored.
+
 ## Documentation
 
-Open the official docs page at [ArrayMixer Docs](./docs/) for package manager commands, ESM, CommonJS, browser UMD, and TypeScript notes.
+Open the official docs page at [ArrayMixer Docs](https://teles.dev.br/array-mixer/docs/) for package manager commands, ESM, CommonJS, browser UMD, and TypeScript notes.
 
 ## Installation
 
@@ -74,7 +82,7 @@ CommonJS, ESM, and a UMD bundle are all shipped. For a `<script>` tag:
 
 ## Playground
 
-Try the tuple API in the [ArrayMixer Playground](./playground/).
+Try the tuple API in the [ArrayMixer Playground](https://teles.dev.br/array-mixer/playground/).
 
 ## Quick start
 
@@ -121,13 +129,17 @@ const mixed = arrayMixer([2, photos], [1, ads]);
 Reorder one or more arrays into a single array by interleaving chunks of each.
 
 ```ts
-function arrayMixer<T>(...entries: MixEntry<T>[]): T[];
-function arrayMixer<T>(
-  ...args: [...MixEntry<T>[], MixerOptions]
-): T[];
+function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+  ...entries: Entries
+): MixedItem<Entries>[];
+function arrayMixer<Entries extends readonly MixEntry<unknown>[]>(
+  ...args: [...Entries, MixerOptions | undefined]
+): MixedItem<Entries>[];
 ```
 
-The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple.
+`MixedItem<Entries>` is the union of the item types of every source. When all sources share one type `T`, the result is `T[]`.
+
+The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple. Passing `undefined` is the same as leaving it out.
 
 ### `MixEntry<T>`
 
@@ -147,6 +159,7 @@ interface MixerOptions {
   limit?: number;
   shuffle?: boolean;
   fill?: "repeat" | "skip" | "stop";
+  random?: () => number;
 }
 ```
 
@@ -154,13 +167,21 @@ interface MixerOptions {
 |-----------|-------------|-------------|
 | `limit`   | sum of input lengths | Forces a fixed result length. Useful for infinite feeds. |
 | `shuffle` | `false`     | Shuffles each input array (Fisher–Yates) before mixing. Inputs are not mutated. |
-| `fill`    | `"repeat"`  | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
+| `fill`    | `"repeat"` with `limit`, `"skip"` without | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
+| `random`  | `Math.random` | Random number generator used by `shuffle`. Must return a number in `[0, 1)`. Pass a seeded generator to get the same order on every call. |
+
+Without `limit`, the result contains every item of every source exactly once, even when the counts do not match the array sizes. With `limit`, sources cycle so the result reaches the requested length.
+
+An empty source is left out by `"repeat"` and `"skip"`. With `"stop"`, the result ends as soon as an empty source is reached.
 
 Invalid runtime input throws clear errors:
 
 - `count` must be a positive integer.
 - `limit`, when provided, must be a non-negative integer.
 - `fill`, when provided, must be `"repeat"`, `"skip"`, or `"stop"`.
+- `random`, when provided, must be a function that returns a number in `[0, 1)`.
+- `options` must be a plain object. A `Map`, a `Set`, a class instance or any other object throws.
+- Unknown option names, such as a mistyped `limt`, throw instead of being ignored.
 
 ## Examples
 
@@ -230,7 +251,7 @@ arrayMixer([2, medium], [3, small], [1, large]);
 arrayMixer([3, articles], [1, ads], { limit: 20 });
 ```
 
-The result is exactly 20 items long; arrays cycle as needed (`fill: "repeat"` is the default).
+The result is exactly 20 items long; arrays cycle as needed (`fill: "repeat"` is the default when `limit` is set).
 
 ### 8) Stop when any source runs out
 
@@ -245,19 +266,39 @@ arrayMixer(
 
 ### 9) Drop exhausted groups, keep the rest going
 
+This is the default when `limit` is not set. Together with a `limit`, ask for it explicitly:
+
 ```ts
 arrayMixer(
   [1, ["a", "b"]],
   [1, ["x", "y", "z", "w"]],
-  { fill: "skip" },
+  { fill: "skip", limit: 10 },
 );
 // => ["a", "x", "b", "y", "z", "w"]
 ```
+
+The result has 6 items instead of 10, because nothing is left to emit.
 
 ### 10) Shuffle each source before mixing
 
 ```ts
 arrayMixer([2, ads], [5, articles], { shuffle: true });
+```
+
+### 11) Shuffle in a reproducible order
+
+`shuffle` uses `Math.random` unless you pass your own generator. A seeded one gives the same order on every call, which keeps server and client renders in sync and makes tests deterministic.
+
+```ts
+// mulberry32, a small seeded generator. Any function returning a number in [0, 1) works.
+const seeded = (seed: number) => () => {
+  let t = (seed += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+arrayMixer([2, ads], [5, articles], { shuffle: true, random: seeded(42) });
 ```
 
 ## TypeScript support
@@ -267,14 +308,26 @@ The result type is inferred from the inputs:
 ```ts
 const mixed = arrayMixer([2, ["red", "blue"]], [1, ["cat", "dog"]]);
 // mixed: string[]
+```
 
-interface Photo { url: string }
+Sources of different types produce a union, so a discriminated union can be narrowed as usual:
+
+```ts
+interface Photo { kind: "photo"; url: string }
+interface Ad { kind: "ad"; sponsor: string }
+
 const photos: Photo[] = [/* ... */];
-const ads: Photo[] = [/* ... */];
+const ads: Ad[] = [/* ... */];
 
 const feed = arrayMixer([2, photos], [1, ads]);
-// feed: Photo[]
+// feed: (Photo | Ad)[]
+
+for (const item of feed) {
+  if (item.kind === "ad") console.log(item.sponsor);
+}
 ```
+
+An explicit item type still works: `arrayMixer<Photo | Ad>([2, photos], [1, ads])`.
 
 ## Contributing
 

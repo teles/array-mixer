@@ -2,8 +2,7 @@
 /pnpm-debug.log
 /node_modules/
 /release/
+/_site/
 /.idea/
 /coverage/
-/.nyc_output/
-/.readme/**.js
 .DS_Store

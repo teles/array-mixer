@@ -5,25 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>ArrayMixer Playground</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-            display: ["Space Grotesk", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-            mono: ["JetBrains Mono", "SFMono-Regular", "Consolas", "monospace"],
-          },
-          boxShadow: {
-            block: "0 3px 0 rgba(15, 23, 42, 0.14)",
-            blockStrong: "0 5px 0 rgba(15, 23, 42, 0.18)",
-          },
-        },
-      },
-    };
-
     try {
       const savedTheme = localStorage.getItem("arrayMixerSiteTheme");
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -39,14 +21,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../site-assets/site.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+  <link rel="stylesheet" href="../site-assets/tailwind.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/vue@3.5.48/dist/vue.global.prod.js" integrity="sha384-MEKlxmyEkre22xYo0/89HAPNUXQBZzPuW+vG+2gDdv9wGGt0pIVOINMTvMcZBCuy" crossorigin="anonymous"></script>
+  <script defer src="../release/array-mixer.umd.js"></script>
 </head>
 <body class="min-h-screen overflow-x-hidden bg-slate-50 font-sans text-slate-950 antialiased transition-colors dark:bg-slate-950 dark:text-slate-50">
   <main id="app" v-cloak class="min-h-screen">
     <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl transition-colors dark:border-slate-800 dark:bg-slate-950/90">
       <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <a href="../docs/" class="flex min-w-0 items-center gap-3" aria-label="ArrayMixer docs">
-          <img src="../.readme/images/logo.png" alt="ArrayMixer" class="h-10 w-auto shrink-0">
+          <img src="../site-assets/logo.png" alt="ArrayMixer" class="h-10 w-auto shrink-0">
           <span class="min-w-0">
             <span class="block truncate font-display text-xl font-bold text-slate-950 dark:text-slate-50">ArrayMixer</span>
             <span class="hidden truncate text-xs font-semibold text-slate-500 dark:text-slate-400 sm:block">tuple-based array interleaving</span>
@@ -280,7 +264,7 @@
               <article v-for="(entry, index) in entries" :key="entry.id" class="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-block transition-colors dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
                 <div class="mb-4 flex items-start justify-between gap-3">
                   <div class="flex min-w-0 items-center gap-3">
-                    <span class="h-10 w-10 shrink-0 rounded-lg shadow-block dark:shadow-none" :class="palette(index).dot"></span>
+                    <span class="h-10 w-10 shrink-0 rounded-lg shadow-block dark:shadow-none" :class="palette(parsedEntries[index].colorIndex).dot"></span>
                     <div class="min-w-0">
                       <h3 class="truncate font-display text-lg font-bold text-slate-950 dark:text-slate-50">Source {{ index + 1 }}</h3>
                       <p class="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{{ entry.groupId ? "shared source array" : "[count, items]" }}</p>
@@ -452,7 +436,7 @@
               summary: "A classic feed monetization rhythm.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "repeat", shuffle: false },
+              options: { fill: "skip", shuffle: false },
               entries: [
                 createSource("photos", 2, ["photo-01", "photo-02", "photo-03", "photo-04", "photo-05", "photo-06"]),
                 createSource("ads", 1, ["ad-01", "ad-02", "ad-03"]),
@@ -464,7 +448,7 @@
               summary: "Editorial blocks with gallery breaks.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "repeat", shuffle: false },
+              options: { fill: "skip", shuffle: false },
               entries: [
                 createSource("paragraphs", 4, ["intro", "context", "quote", "detail", "analysis", "wrap-up", "notes", "links"]),
                 createSource("media", 2, ["image-01", "image-02", "image-03", "image-04"]),
@@ -476,7 +460,7 @@
               summary: "Reuse the same array in two positions.",
               limitEnabled: false,
               limitValue: 14,
-              options: { fill: "repeat", shuffle: false },
+              options: { fill: "skip", shuffle: false },
               entries: [
                 createSource("related", 4, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"], "related-shared"),
                 createSource("sponsored", 2, ["sponsor-01", "sponsor-02", "sponsor-03", "sponsor-04"]),
@@ -552,19 +536,32 @@
 
         computed: {
           parsedEntries() {
-            return this.entries.map((entry, index) => ({
-              id: entry.id,
-              groupKey: entry.groupId || entry.id,
-              name: entry.name || `source${index + 1}`,
-              count: this.positiveCount(entry.count),
-              rawCount: entry.count,
-              items: this.parseItems(entry.itemsText),
-              sourceIndex: index,
-            }));
+            const firstIndexByGroup = new Map();
+
+            return this.entries.map((entry, index) => {
+              const groupKey = entry.groupId || entry.id;
+              if (!firstIndexByGroup.has(groupKey)) firstIndexByGroup.set(groupKey, index);
+
+              return {
+                id: entry.id,
+                // Entries that share a source array share its color.
+                colorIndex: firstIndexByGroup.get(groupKey),
+                groupKey,
+                name: entry.name || `source${index + 1}`,
+                count: this.positiveCount(entry.count),
+                rawCount: entry.count,
+                items: this.parseItems(entry.itemsText),
+                sourceIndex: index,
+              };
+            });
           },
 
           validationErrors() {
             const errors = [];
+
+            if (typeof ArrayMixer === "undefined") {
+              errors.push("The ArrayMixer build was not found. Run `pnpm build` and reload this page.");
+            }
 
             if (this.limitEnabled && !this.isValidLimit(this.limitValue)) {
               errors.push("limit must be a non-negative integer.");
@@ -609,7 +606,31 @@
 
           mixed() {
             if (this.validationErrors.length) return [];
-            return this.mix(this.parsedEntries, this.options);
+
+            // Entries that share a group pass the same array, so the library
+            // keeps consuming it where the previous entry stopped.
+            const sources = new Map();
+            const entries = this.parsedEntries.map((entry) => {
+              if (!sources.has(entry.groupKey)) {
+                sources.set(entry.groupKey, entry.items.map((value) => ({
+                  value,
+                  sourceName: entry.name,
+                  sourceIndex: entry.colorIndex,
+                  groupKey: entry.groupKey,
+                })));
+              }
+
+              return [entry.count, sources.get(entry.groupKey)];
+            });
+
+            const options = { fill: this.options.fill };
+            if (this.limitEnabled) options.limit = Number(this.limitValue);
+            if (this.options.shuffle) {
+              options.shuffle = true;
+              options.random = this.seededRandom(`shuffle-${this.shuffleNonce}`);
+            }
+
+            return ArrayMixer.arrayMixer(...entries, options);
           },
 
           outputMeta() {
@@ -638,7 +659,9 @@
             const optionParts = [];
             if (this.limitEnabled) optionParts.push(`limit: ${this.isValidLimit(this.limitValue) ? Number(this.limitValue) : this.targetLength}`);
             if (this.options.shuffle) optionParts.push("shuffle: true");
-            if (this.options.fill !== "repeat") optionParts.push(`fill: "${this.options.fill}"`);
+            // The library defaults to "repeat" with a limit and to "skip" without one.
+            const defaultFill = this.limitEnabled ? "repeat" : "skip";
+            if (this.options.fill !== defaultFill) optionParts.push(`fill: "${this.options.fill}"`);
 
             const optionsArg = optionParts.length ? [`  { ${optionParts.join(", ")} }`] : [];
             const args = tupleArgs.concat(optionsArg).join(",\n");
@@ -729,89 +752,6 @@
               value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
               return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
             };
-          },
-
-          shuffle(items, seedText) {
-            const copy = [...items];
-            const random = this.seededRandom(seedText);
-
-            for (let i = copy.length - 1; i > 0; i--) {
-              const j = Math.floor(random() * (i + 1));
-              [copy[i], copy[j]] = [copy[j], copy[i]];
-            }
-
-            return copy;
-          },
-
-          mix(entries, options) {
-            const fill = ["repeat", "skip", "stop"].includes(options.fill) ? options.fill : "repeat";
-            const result = [];
-            const stateByOriginal = new Map();
-            const states = entries.map((entry) => {
-              let state = stateByOriginal.get(entry.groupKey);
-
-              if (!state) {
-                state = {
-                  items: options.shuffle ? this.shuffle(entry.items, `${entry.groupKey}-${this.shuffleNonce}`) : [...entry.items],
-                  consumed: 0,
-                  skipped: false,
-                };
-                stateByOriginal.set(entry.groupKey, state);
-              }
-
-              return state;
-            });
-
-            while (result.length < this.targetLength) {
-              let progressed = false;
-
-              for (let i = 0; i < states.length && result.length < this.targetLength; i++) {
-                const state = states[i];
-                const entry = entries[i];
-
-                if (state.skipped) continue;
-
-                if (state.items.length === 0) {
-                  state.skipped = true;
-                  continue;
-                }
-
-                for (let j = 0; j < entry.count && result.length < this.targetLength; j++) {
-                  const used = state.consumed;
-
-                  if (used >= state.items.length) {
-                    if (fill === "repeat") {
-                      result.push({
-                        value: state.items[used % state.items.length],
-                        sourceName: entry.name,
-                        sourceIndex: i,
-                        groupKey: entry.groupKey,
-                      });
-                      state.consumed += 1;
-                      progressed = true;
-                    } else if (fill === "skip") {
-                      state.skipped = true;
-                      break;
-                    } else {
-                      return result;
-                    }
-                  } else {
-                    result.push({
-                      value: state.items[used],
-                      sourceName: entry.name,
-                      sourceIndex: i,
-                      groupKey: entry.groupKey,
-                    });
-                    state.consumed += 1;
-                    progressed = true;
-                  }
-                }
-              }
-
-              if (!progressed) break;
-            }
-
-            return result;
           },
 
           loadPreset(id) {

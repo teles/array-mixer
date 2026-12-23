@@ -3,41 +3,48 @@
     "version": "1.0.0",
     "description": "Tiny TypeScript-friendly utility to interleave arrays in a fully customizable order.",
     "type": "module",
+    "sideEffects": false,
     "packageManager": "pnpm@10.22.0",
+    "engines": {
+        "node": ">=18"
+    },
     "main": "./release/array-mixer.cjs",
     "module": "./release/array-mixer.es.js",
     "types": "./release/array-mixer.d.ts",
     "unpkg": "./release/array-mixer.umd.js",
     "exports": {
         ".": {
-            "types": "./release/array-mixer.d.ts",
-            "import": "./release/array-mixer.es.js",
-            "require": "./release/array-mixer.cjs"
+            "import": {
+                "types": "./release/array-mixer.d.ts",
+                "default": "./release/array-mixer.es.js"
+            },
+            "require": {
+                "types": "./release/array-mixer.d.cts",
+                "default": "./release/array-mixer.cjs"
+            }
         }
     },
     "files": [
         "release",
-        "docs",
-        "playground",
-        "site-assets",
-        ".readme/images/logo.png",
         "CHANGELOG.md",
         "README.md",
         "LICENSE"
     ],
     "scripts": {
-        "build": "vite build",
+        "build": "vite build && pnpm run build:types",
+        "build:types": "tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('release/array-mixer.d.ts', 'release/array-mixer.d.cts')\"",
         "test": "vitest run",
         "test:watch": "vitest",
         "coverage": "vitest run --coverage",
         "typecheck": "tsc --noEmit",
+        "check:exports": "pnpm dlx @arethetypeswrong/cli@0.18.6 --pack .",
+        "check:size": "node scripts/check-size.mjs",
+        "site:css": "node scripts/site-css.mjs",
+        "site:css:check": "node scripts/site-css.mjs --check",
+        "site:build": "node scripts/build-site.mjs",
+        "site:preview": "vite preview --outDir _site",
         "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build",
-        "readme": "tsx ./.readme/generateImages.ts"
-    },
-    "pnpm": {
-        "onlyBuiltDependencies": [
-            "esbuild"
-        ]
+        "readme": "node ./.readme/generateImages.ts"
     },
     "repository": {
         "type": "git",
@@ -57,14 +64,10 @@
     },
     "homepage": "https://github.com/teles/array-mixer#readme",
     "devDependencies": {
-        "@types/node": "^20.12.12",
-        "@types/pug": "^2.0.10",
-        "@vitest/coverage-v8": "^1.6.0",
-        "pug": "^3.0.3",
-        "tsx": "^4.11.0",
-        "typescript": "5.4.5",
-        "vite": "^5.2.11",
-        "vite-plugin-dts": "^3.9.1",
-        "vitest": "^1.6.0"
+        "@types/node": "^22.20.8",
+        "@vitest/coverage-v8": "^5.1.2",
+        "typescript": "7.1.2",
+        "vite": "^8.4.5",
+        "vitest": "^5.1.2"
     }
 }
