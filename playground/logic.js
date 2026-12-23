@@ -1,6 +1,31 @@
 // Logic of the playground page that does not touch the DOM, so it can be unit tested.
 
 /**
+ * Takes up to `count` consecutive items of one source, starting at a position of the result.
+ */
+function takeItems(result, start, { source, count }, sourceOf) {
+    const candidates = result.slice(start, start + count);
+    const end = candidates.findIndex((item) => sourceOf(item) !== source);
+
+    return end === -1 ? candidates : candidates.slice(0, end);
+}
+
+/** One pass over the pattern, starting at a position of the result: one part per entry. */
+function takeRound(pattern, result, start, sourceOf) {
+    let position = start;
+
+    return pattern.map((slot, entry) => {
+        const items = takeItems(result, position, slot, sourceOf);
+
+        position += items.length;
+
+        return { entry, items };
+    });
+}
+
+const roundLength = (round) => round.reduce((sum, part) => sum + part.items.length, 0);
+
+/**
  * Splits a mixed result back into the rounds that produced it.
  *
  * In each round, every entry of the pattern takes up to `count` consecutive
@@ -15,29 +40,89 @@
 export function splitRounds(pattern, result, sourceOf) {
     const rounds = [];
     let position = 0;
+    let round = takeRound(pattern, result, position, sourceOf);
 
-    while (position < result.length) {
-        const start = position;
-        const round = pattern.map(({ source, count }, entry) => {
-            const items = [];
-
-            while (items.length < count && position < result.length && sourceOf(result[position]) === source) {
-                items.push(result[position]);
-                position++;
-            }
-
-            return { entry, items };
-        });
-
-        // An item that no entry accepts cannot be placed: stop instead of looping forever.
-        if (position === start) {
-            break;
-        }
-
+    // A round that places nothing is the end of the result, or an item that no entry accepts.
+    while (roundLength(round) > 0) {
         rounds.push(round);
+        position += roundLength(round);
+        round = takeRound(pattern, result, position, sourceOf);
     }
 
     return rounds;
+}
+
+/** Pairs each item with whether an earlier position of the result already had it. */
+function markRepeats(rounds) {
+    const emitted = new Set();
+    const mark = (item) => {
+        const repeated = emitted.has(item);
+
+        emitted.add(item);
+
+        return { item, repeated };
+    };
+
+    return rounds.map((round) => round.map((part) => ({ ...part, items: part.items.map(mark) })));
+}
+
+/**
+ * Marks where each source ran out: the first part that could not fill its
+ * slot when the source had nothing left.
+ */
+function markRanOut(rounds, pattern, sizes) {
+    const taken = new Map(pattern.map(({ source }) => [source, 0]));
+    const out = new Set();
+    const mark = (part) => {
+        const { source, count } = pattern[part.entry];
+
+        taken.set(source, taken.get(source) + part.items.length);
+
+        const ranOut = part.items.length < count && taken.get(source) >= sizes.get(source) && !out.has(source);
+
+        if (ranOut) {
+            out.add(source);
+        }
+
+        return { ...part, ranOut };
+    };
+
+    return rounds.map((round) => round.map(mark));
+}
+
+/** A source that cycles never runs out. */
+const markNeverOut = (rounds) => rounds.map((round) => round.map((part) => ({ ...part, ranOut: false })));
+
+/** The result stopped at the first slot left unfilled, or at the start of a new round. */
+function stoppedAt(rounds, pattern) {
+    const last = rounds.at(-1) ?? [];
+    const unfilled = last.find((part) => part.items.length < pattern[part.entry].count);
+    const { source } = pattern[unfilled ? unfilled.entry : 0] ?? {};
+
+    return { reason: "stopped", source };
+}
+
+/** "skip" goes on until every source is empty; only "stop" ends because of one of them. */
+const endedEarly = (rounds, pattern, fill) => (fill === "stop" ? stoppedAt(rounds, pattern) : { reason: "exhausted" });
+
+function endedOnTarget(everyItemOnce, limited) {
+    if (everyItemOnce) {
+        return { reason: "complete" };
+    }
+
+    return { reason: limited ? "limit" : "default-length" };
+}
+
+function endingOf(rounds, { pattern, result, sizes, fill, limit }) {
+    const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+    const limited = typeof limit === "number";
+    const repeats = rounds.some((round) => round.some((part) => part.items.some(({ repeated }) => repeated)));
+
+    if (result.length < (limited ? limit : total)) {
+        return endedEarly(rounds, pattern, fill);
+    }
+
+    return endedOnTarget(!repeats && result.length === total, limited);
 }
 
 /**
@@ -57,59 +142,12 @@ export function splitRounds(pattern, result, sourceOf) {
  *   ending: { reason: "complete" | "limit" | "default-length" | "stopped" | "exhausted", source?: unknown },
  * }}
  */
-export function describeRounds({ pattern, result, sourceOf, sizes, fill, limit }) {
-    const emitted = new Set();
-    const taken = new Map();
-    const ranOut = new Set();
-    let repeats = 0;
+export function describeRounds(mix) {
+    const { pattern, result, sourceOf, sizes, fill } = mix;
+    const repeats = markRepeats(splitRounds(pattern, result, sourceOf));
+    const rounds = fill === "repeat" ? markNeverOut(repeats) : markRanOut(repeats, pattern, sizes);
 
-    const rounds = splitRounds(pattern, result, sourceOf).map((round) => round.map((part) => {
-        const { source, count } = pattern[part.entry];
-        const items = part.items.map((item) => {
-            const repeated = emitted.has(item);
-
-            emitted.add(item);
-            repeats += Number(repeated);
-
-            return { item, repeated };
-        });
-
-        taken.set(source, (taken.get(source) ?? 0) + items.length);
-
-        // A source that cycles never runs out. Any other source ran out in the
-        // first round where it could not fill its slot and has nothing left.
-        const exhausted = fill !== "repeat"
-            && items.length < count
-            && taken.get(source) >= sizes.get(source)
-            && !ranOut.has(source);
-
-        if (exhausted) {
-            ranOut.add(source);
-        }
-
-        return { entry: part.entry, items, ranOut: exhausted };
-    }));
-
-    const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
-    const target = limit ?? total;
-
-    if (result.length < target) {
-        // "skip" goes on until every source is empty; only "stop" ends because of one of them.
-        if (fill !== "stop") {
-            return { rounds, ending: { reason: "exhausted" } };
-        }
-
-        // The result stopped at the first slot left unfilled, or at the start of a new round.
-        const unfilled = rounds.at(-1)?.find((part) => part.items.length < pattern[part.entry].count);
-
-        return { rounds, ending: { reason: "stopped", source: pattern[unfilled?.entry ?? 0]?.source } };
-    }
-
-    if (repeats === 0 && result.length === total) {
-        return { rounds, ending: { reason: "complete" } };
-    }
-
-    return { rounds, ending: { reason: limit === undefined ? "default-length" : "limit" } };
+    return { rounds, ending: endingOf(rounds, mix) };
 }
 
 /** The largest seed the generator tells apart: it keeps 32 bits of state. */
