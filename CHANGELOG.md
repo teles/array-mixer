@@ -1,5 +1,37 @@
 # Changelog
 
+## v2.0.0
+
+Released on 2026-12-23.
+
+### Breaking Changes
+
+- **BREAKING CHANGE**: return every item exactly once when no limit is set (#38) ([c33648b](https://github.com/teles/array-mixer/commit/c33648bd8861ba8e669f14dedf76c599df187d61))
+- **BREAKING CHANGE**: reject unknown and non-plain options (#35) ([9bfa263](https://github.com/teles/array-mixer/commit/9bfa2639c81e8722933c4d023a57ee0e10929ec5))
+
+### Features
+
+- add a random option for reproducible shuffles (#37) ([b6b2d7f](https://github.com/teles/array-mixer/commit/b6b2d7ffd808fa4400ebaad3c0c5add9ec9564a5))
+- **types**: infer a union item type for sources of different types (#36) ([bf2a393](https://github.com/teles/array-mixer/commit/bf2a3934703dc290a0e28b701ea1f2b8881c78c2))
+
+### Bug Fixes
+
+- end the result at an empty source when fill is "stop" (#39) ([34dda00](https://github.com/teles/array-mixer/commit/34dda00ff7e7316f21ff8637a747f60b62edbe3b))
+- **types**: ship CommonJS type declarations (#34) ([2425660](https://github.com/teles/array-mixer/commit/2425660eb9c072862fd7b5e30dff4a5800db6de0))
+
+### Other Changes
+
+- Merge pull request #42 from teles/feat/v2 ([8c10ceb](https://github.com/teles/array-mixer/commit/8c10ceb73ab855b5d0ebc0d38e5e956b7b32bd3b))
+- chore(scripts): use fixed paths in the build scripts (#43) ([57158a7](https://github.com/teles/array-mixer/commit/57158a705cb0b52c1732d8e8632002e2606767f3))
+- chore: pin third-party code in the site and the workflows (#41) ([86d451a](https://github.com/teles/array-mixer/commit/86d451afb0f143a1780ee284d84099b5cf11ef0e))
+- chore(package): stop shipping the website in the npm package (#40) ([ecf3479](https://github.com/teles/array-mixer/commit/ecf3479dcbdb2483cef99c08bb27b91c3f5500c2))
+- chore(deps): slim down and upgrade the development toolchain (#33) ([b5ac98e](https://github.com/teles/array-mixer/commit/b5ac98ec4ec9aee414f73afcfa2eb4e01a9c269e))
+- chore: remove v0 leftovers (#32) ([3106612](https://github.com/teles/array-mixer/commit/31066126d380d7ae6c6199786718f19f84e30610))
+- Merge pull request #21 from teles/ci/zero-release-v1.3.0 ([376e066](https://github.com/teles/array-mixer/commit/376e0668fa687e4b73a60641027af708641736bf))
+- ci(release): update zero-release to v1.3.0 ([16897fa](https://github.com/teles/array-mixer/commit/16897fa342caecbb64cb764465e920f8ba359aa9))
+
+[Compare changes](https://github.com/teles/array-mixer/compare/v1.0.0...v2.0.0)
+
 ## v1.0.0
 
 Released on 2026-05-03.

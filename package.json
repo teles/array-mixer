@@ -1,6 +1,6 @@
 {
     "name": "array-mixer",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "description": "Tiny TypeScript-friendly utility to interleave arrays in a fully customizable order.",
     "type": "module",
     "sideEffects": false,
