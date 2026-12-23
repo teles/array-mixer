@@ -6,6 +6,7 @@ import { posix } from "node:path";
 const files = {
     "docs/index.html": "docs/index.html",
     "playground/index.html": "playground/index.html",
+    "playground/logic.js": "playground/logic.js",
     "site-assets/site.css": "site-assets/site.css",
     "site-assets/tailwind.css": "site-assets/tailwind.css",
     "site-assets/logo.png": ".readme/images/logo.png",
@@ -39,7 +40,8 @@ for (const [page, html] of Object.entries(pages)) {
     // Code samples inside template literals are text, not references.
     const markup = html.replace(/`[^`]*`/gs, "");
 
-    for (const [, reference] of markup.matchAll(/\s(?:src|href)="([^"#:]+)"/g)) {
+    // Attributes that load a file, and imports in inline module scripts.
+    for (const [, reference] of markup.matchAll(/\s(?:src|href|from)\s*=?\s*"([^"#:]+)"/g)) {
         const target = posix.join(posix.dirname(page), reference, reference.endsWith("/") ? "index.html" : "");
 
         if (!published.has(target)) {
