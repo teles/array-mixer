@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { arrayMixer } from "./array-mixer";
+import { arrayMixer, type MixerOptions } from "./array-mixer";
 
 const colors = ["Amber", "Blue", "Cyan", "Dim Gray", "Emerald"];
 
@@ -174,6 +174,70 @@ describe("arrayMixer (runtime validation)", () => {
         );
         expect(() => arrayMixer([1, "not-array"] as never)).toThrow(
             "arrayMixer entry at index 0 must provide an array of items as its second value.",
+        );
+    });
+});
+
+describe("arrayMixer (options argument)", () => {
+    const pickOptions = (useOptions: boolean): MixerOptions | undefined =>
+        useOptions ? { limit: 2 } : undefined;
+
+    test("treats a trailing undefined as no options", () => {
+        expect(arrayMixer([1, colors], pickOptions(false))).toEqual(colors);
+        expect(arrayMixer([1, colors], pickOptions(true))).toEqual(colors.slice(0, 2));
+        expect(arrayMixer(undefined)).toEqual([]);
+    });
+
+    test("accepts an options object without a prototype", () => {
+        const options: MixerOptions = Object.assign(Object.create(null), { limit: 2 });
+        expect(arrayMixer([1, colors], options)).toEqual(colors.slice(0, 2));
+    });
+
+    test("rejects unknown option names instead of ignoring them", () => {
+        expect(() => arrayMixer([1, colors], { limt: 2 } as never)).toThrow(
+            'arrayMixer received an unknown option "limt"; valid options are "limit", "shuffle", and "fill".',
+        );
+        expect(() => arrayMixer([1, colors], { Limit: 2 } as never)).toThrow(
+            'arrayMixer received an unknown option "Limit"',
+        );
+        expect(() => arrayMixer([1, colors], { limit: 2, seed: 1 } as never)).toThrow(
+            'arrayMixer received an unknown option "seed"',
+        );
+        expect(() => arrayMixer([1, colors], { limt: 2 } as never)).toThrow(TypeError);
+    });
+
+    test.each([
+        ["Set", new Set([1])],
+        ["Map", new Map()],
+        ["Date", new Date(0)],
+        ["RegExp", /x/],
+        ["Promise", Promise.resolve()],
+    ])("rejects a trailing %s instead of treating it as options", (name, value) => {
+        expect(() => arrayMixer([1, colors], value as never)).toThrow(
+            `arrayMixer options must be a plain object; received an instance of ${name}.`,
+        );
+    });
+
+    test("rejects class instances and objects that inherit their options", () => {
+        class Config {
+            limit = 2;
+        }
+
+        expect(() => arrayMixer([1, colors], new Config() as never)).toThrow(
+            "arrayMixer options must be a plain object; received an instance of Config.",
+        );
+        expect(() => arrayMixer([1, colors], Object.create({ limit: 1 }) as never)).toThrow(TypeError);
+    });
+
+    test("only reads options from the last position", () => {
+        expect(() => arrayMixer({ limit: 1 } as never, [1, colors])).toThrow(
+            "arrayMixer entry at index 0 must be a [count, items] tuple.",
+        );
+        expect(() => arrayMixer([1, colors], { limit: 1 } as never, { limit: 2 })).toThrow(
+            "arrayMixer entry at index 1 must be a [count, items] tuple.",
+        );
+        expect(() => arrayMixer([1, colors], null as never)).toThrow(
+            "arrayMixer entry at index 1 must be a [count, items] tuple.",
         );
     });
 });

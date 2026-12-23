@@ -123,11 +123,11 @@ Reorder one or more arrays into a single array by interleaving chunks of each.
 ```ts
 function arrayMixer<T>(...entries: MixEntry<T>[]): T[];
 function arrayMixer<T>(
-  ...args: [...MixEntry<T>[], MixerOptions]
+  ...args: [...MixEntry<T>[], MixerOptions | undefined]
 ): T[];
 ```
 
-The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple.
+The optional `options` object is detected automatically as the **last** argument when it is not a `MixEntry` tuple. Passing `undefined` is the same as leaving it out.
 
 ### `MixEntry<T>`
 
@@ -161,6 +161,8 @@ Invalid runtime input throws clear errors:
 - `count` must be a positive integer.
 - `limit`, when provided, must be a non-negative integer.
 - `fill`, when provided, must be `"repeat"`, `"skip"`, or `"stop"`.
+- `options` must be a plain object. A `Map`, a `Set`, a class instance or any other object throws.
+- Unknown option names, such as a mistyped `limt`, throw instead of being ignored.
 
 ## Examples
 

@@ -24,12 +24,22 @@ export interface MixerOptions {
     fill?: FillStrategy;
 }
 
-type AnyMixArgs<T> = Array<MixEntry<T> | MixerOptions>;
+type AnyMixArgs<T> = Array<MixEntry<T> | MixerOptions | undefined>;
 
 const fillStrategies = new Set<FillStrategy>(["repeat", "skip", "stop"]);
 
-const isOptionsObject = (value: unknown): value is MixerOptions =>
+const optionNames: readonly string[] = ["limit", "shuffle", "fill"];
+
+// Any non-array object in the last position is meant as the options argument.
+const isOptionsCandidate = (value: unknown): value is object =>
     typeof value === "object" && value !== null && !Array.isArray(value);
+
+// True for object literals and null-prototype objects, including ones created
+// in another realm; false for Map, Set, Date, class instances and the like.
+const isPlainObject = (value: object): boolean => {
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === null || Object.getPrototypeOf(prototype) === null;
+};
 
 const formatValue = (value: unknown): string => {
     if (typeof value === "string") return `"${value}"`;
@@ -37,7 +47,23 @@ const formatValue = (value: unknown): string => {
     return String(value);
 };
 
-const validateOptions = (options: MixerOptions): void => {
+const validateOptions = (value: object): MixerOptions => {
+    if (!isPlainObject(value)) {
+        throw new TypeError(
+            `arrayMixer options must be a plain object; received an instance of ${value.constructor?.name ?? "Object"}.`,
+        );
+    }
+
+    for (const name of Object.keys(value)) {
+        if (!optionNames.includes(name)) {
+            throw new TypeError(
+                `arrayMixer received an unknown option "${name}"; valid options are "limit", "shuffle", and "fill".`,
+            );
+        }
+    }
+
+    const options: MixerOptions = value;
+
     if (
         options.limit !== undefined &&
         (!Number.isInteger(options.limit) || options.limit < 0)
@@ -58,6 +84,8 @@ const validateOptions = (options: MixerOptions): void => {
             `arrayMixer option "shuffle" must be a boolean; received ${formatValue(options.shuffle)}.`,
         );
     }
+
+    return options;
 };
 
 const validateEntries = <T>(entries: unknown[]): MixEntry<T>[] =>
@@ -106,14 +134,17 @@ const shuffleArray = <T>(arr: T[]): T[] => {
  * ```ts
  * arrayMixer([2, photos], [1, ads], { limit: 10, shuffle: true });
  * ```
+ *
+ * The options argument must be a plain object and may be `undefined`.
+ * Unknown option names throw a `TypeError`.
  */
 export function arrayMixer<T>(...args: MixEntry<T>[]): T[];
-export function arrayMixer<T>(...args: [...MixEntry<T>[], MixerOptions]): T[];
+export function arrayMixer<T>(...args: [...MixEntry<T>[], MixerOptions | undefined]): T[];
 export function arrayMixer<T>(...args: AnyMixArgs<T>): T[] {
     const last = args[args.length - 1];
-    const hasOptions = isOptionsObject(last);
-    const options: MixerOptions = hasOptions ? (last as MixerOptions) : {};
-    validateOptions(options);
+    // A trailing `undefined` is an options argument that was not provided.
+    const hasOptions = args.length > 0 && (last === undefined || isOptionsCandidate(last));
+    const options: MixerOptions = isOptionsCandidate(last) ? validateOptions(last) : {};
 
     const entries = validateEntries<T>(hasOptions ? args.slice(0, -1) : args);
 
