@@ -49,6 +49,19 @@ pnpm install
 
 The `release` folder is created by `pnpm build`. It is not committed and is only available in the [npm package](https://www.npmjs.com/package/array-mixer).
 
+### Docs and playground
+
+The pages in `docs/` and `playground/` are published to GitHub Pages by the `Pages` workflow on every push to `main`.
+
+| Command | What it does |
+|---------|--------------|
+| `pnpm site:build` | Assembles the site in `_site/` and checks its local references (run `pnpm build` first) |
+| `pnpm site:preview` | Serves `_site/` locally |
+| `pnpm site:css` | Regenerates `site-assets/tailwind.css` from the classes used in the pages |
+| `pnpm site:css:check` | Fails when `site-assets/tailwind.css` is out of date |
+
+`site-assets/tailwind.css` is generated and committed. Run `pnpm site:css` after adding or removing Tailwind classes in a page.
+
 ## Running tests
 
 Run unit tests using this command:
