@@ -53,7 +53,6 @@
         </nav>
 
         <div class="flex shrink-0 items-center gap-2">
-          <span class="hidden rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200 sm:inline-flex" v-show="toast">{{ toast }}</span>
           <button
             type="button"
             @click="toggleTheme"
@@ -73,66 +72,76 @@
       </div>
     </header>
 
-    <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <section class="rounded-xl border border-slate-200 bg-white/90 p-5 shadow-blockStrong backdrop-blur transition-colors dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-none sm:p-6">
-        <p class="mb-3 inline-flex rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-extrabold uppercase text-sky-700 dark:border-sky-800 dark:bg-sky-950/70 dark:text-sky-200">Interactive playground</p>
-        <h1 class="font-display text-3xl font-bold text-slate-950 dark:text-slate-50 sm:text-4xl">Build tuple-based interleaving patterns visually.</h1>
-        <p class="mt-3 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-300">
+    <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+      <section>
+        <div class="flex flex-col gap-2 xl:flex-row xl:items-baseline xl:justify-between xl:gap-6">
+          <h1 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50 sm:text-2xl">Build tuple-based interleaving patterns visually.</h1>
+          <div class="flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-xs">
+            <span class="inline-flex items-baseline gap-1.5">
+              <span class="font-bold uppercase text-slate-500 dark:text-slate-400">API</span>
+              <span class="font-mono font-bold text-slate-950 dark:text-slate-100">[count, items]</span>
+            </span>
+            <span class="inline-flex items-baseline gap-1.5">
+              <span class="font-bold uppercase text-slate-500 dark:text-slate-400">Default length</span>
+              <span class="font-mono font-bold text-slate-950 dark:text-slate-100">sum(items)</span>
+            </span>
+            <span class="inline-flex items-baseline gap-1.5">
+              <span class="font-bold uppercase text-slate-500 dark:text-slate-400">Options</span>
+              <span class="font-mono font-bold text-slate-950 dark:text-slate-100">limit fill shuffle random</span>
+            </span>
+          </div>
+        </div>
+        <p class="mt-1 hidden text-sm text-slate-600 dark:text-slate-300 sm:block">
           Tune source counts, try every MixerOptions field, inspect the result array, and copy the TypeScript call when the pattern feels right.
         </p>
-        <div class="mt-5 grid gap-3 sm:grid-cols-3">
-          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-            <span class="block text-xs font-bold uppercase text-slate-500 dark:text-slate-400">API</span>
-            <span class="mt-1 block font-mono text-sm font-bold text-slate-950 dark:text-slate-100">[count, items]</span>
-          </div>
-          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-            <span class="block text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Default length</span>
-            <span class="mt-1 block font-mono text-sm font-bold text-slate-950 dark:text-slate-100">sum(items)</span>
-          </div>
-          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-            <span class="block text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Options</span>
-            <span class="mt-1 block font-mono text-sm font-bold text-slate-950 dark:text-slate-100">limit fill shuffle</span>
-          </div>
-        </div>
       </section>
 
-      <section id="presets" class="mt-6 rounded-xl border border-slate-200 bg-white/90 p-4 shadow-block backdrop-blur transition-colors dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-none">
-        <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50">Presets</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">Load a realistic pattern, then tweak the tuples and options.</p>
+      <section id="presets" class="mt-4">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <h2 class="shrink-0 text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Presets</h2>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="preset in presets"
+              :key="preset.id"
+              type="button"
+              @click="loadPreset(preset.id)"
+              :aria-pressed="selectedPreset === preset.id"
+              :title="preset.summary"
+              class="rounded-full border px-3 py-1.5 font-display text-sm font-bold shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:shadow-none"
+              :class="selectedPreset === preset.id
+                ? 'border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100'
+                : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'"
+            >{{ preset.name }}</button>
           </div>
-          <span class="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-200" v-show="toast">{{ toast }}</span>
-        </div>
-        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <button
-            v-for="preset in presets"
-            :key="preset.id"
             type="button"
-            @click="loadPreset(preset.id)"
-            class="min-h-28 rounded-lg border p-3 text-left shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:shadow-none"
-            :class="selectedPreset === preset.id
-              ? 'border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100'
-              : 'border-slate-200 bg-slate-50 text-slate-900 hover:bg-white dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:bg-slate-900'"
+            @click="copy(shareLink, 'link')"
+            :disabled="!shareLink"
+            :title="shareLink ? 'Copy a link that opens this setup' : 'This setup cannot go in a link: fix the errors or make it shorter'"
+            class="inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none sm:ml-auto sm:self-auto"
           >
-            <span class="block font-display text-sm font-bold">{{ preset.name }}</span>
-            <span class="mt-1 block text-xs font-semibold leading-5 opacity-75">{{ preset.summary }}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"></path>
+              <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"></path>
+            </svg>
+            <span>{{ toastFor === "link" && toast ? toast : "Copy link" }}</span>
           </button>
         </div>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ presetNote }}</p>
       </section>
 
-      <section id="playground" class="mt-6 grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <aside class="space-y-5 xl:sticky xl:top-24 xl:self-start">
+      <section id="playground" class="mt-4 grid gap-5 lg:grid-cols-2">
+        <div class="min-w-0 space-y-5">
           <section class="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-block transition-colors dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
-            <div class="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50">MixerOptions</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-400">Every option exposed by the library.</p>
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <h2 class="font-display text-lg font-bold text-slate-950 dark:text-slate-50">MixerOptions</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Every option exposed by the library.</p>
               </div>
               <button
                 type="button"
                 @click="resetPreset"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:shadow-none"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:shadow-none"
                 title="Reset preset"
                 aria-label="Reset preset"
               >
@@ -143,19 +152,16 @@
               </button>
             </div>
 
-            <div class="space-y-5">
-              <div>
-                <label class="mb-2 flex items-center justify-between gap-3">
-                  <span>
-                    <span class="block text-sm font-extrabold text-slate-800 dark:text-slate-100">limit</span>
-                    <span class="block text-xs font-medium text-slate-500 dark:text-slate-400">Override the default result length.</span>
-                  </span>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div title="Override the default result length.">
+                <label class="mb-1 flex h-7 items-center gap-2">
                   <input
                     type="checkbox"
                     v-model="limitEnabled"
                     class="h-5 w-5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950"
                     aria-label="Enable limit"
                   >
+                  <span class="text-sm font-extrabold text-slate-800 dark:text-slate-100">limit</span>
                 </label>
                 <input
                   type="number"
@@ -163,94 +169,85 @@
                   step="1"
                   v-model.number="limitValue"
                   :disabled="!limitEnabled"
-                  class="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+                  :aria-invalid="limitEnabled && !isValidLimit(limitValue)"
+                  aria-label="Limit"
+                  class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                 >
               </div>
 
               <label class="block">
-                <span class="mb-2 block text-sm font-extrabold text-slate-800 dark:text-slate-100">fill</span>
+                <span class="mb-1 flex h-7 items-center text-sm font-extrabold text-slate-800 dark:text-slate-100">fill</span>
                 <select
                   v-model="options.fill"
-                  class="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
+                  <option value="">default ({{ defaultFill }})</option>
                   <option value="repeat">repeat</option>
                   <option value="skip">skip</option>
                   <option value="stop">stop</option>
                 </select>
-                <span class="mt-2 block rounded-lg bg-sky-50 p-3 text-xs font-semibold leading-5 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">{{ fillCopy[options.fill] }}</span>
               </label>
 
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
+              <div class="col-span-2 sm:col-span-1" title="Shuffle each input array before mixing.">
                 <button
                   type="button"
                   @click="options.shuffle = !options.shuffle"
                   :aria-pressed="options.shuffle"
-                  class="flex w-full items-center justify-between gap-3 text-left"
+                  class="mb-1 flex h-7 w-full items-center justify-between gap-2 text-left"
                 >
-                  <span>
-                    <span class="block text-sm font-extrabold text-slate-800 dark:text-slate-100">shuffle</span>
-                    <span class="block text-xs font-medium text-slate-500 dark:text-slate-400">Shuffle each input array before mixing.</span>
-                  </span>
+                  <span class="text-sm font-extrabold text-slate-800 dark:text-slate-100">shuffle</span>
                   <span
-                    class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border p-0.5 transition-colors"
+                    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border p-0.5 transition-colors"
                     :class="options.shuffle ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800'"
                   >
                     <span
-                      class="h-5 w-5 rounded-full bg-white shadow-sm transition-transform"
+                      class="h-4 w-4 rounded-full bg-white shadow-sm transition-transform"
                       :class="options.shuffle ? 'translate-x-5' : 'translate-x-0'"
                     ></span>
                   </span>
                 </button>
-                <button
-                  type="button"
-                  @click="rerun"
-                  class="mt-3 inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-                    <path d="M21 3v7h-7"></path>
-                  </svg>
-                  <span>Re-run</span>
-                </button>
+                <div class="flex gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    v-model.number="seed"
+                    :disabled="!options.shuffle"
+                    :aria-invalid="options.shuffle && !isValidSeed(seed)"
+                    aria-label="Shuffle seed"
+                    title="Seed: the same seed always gives the same order."
+                    class="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+                  >
+                  <button
+                    type="button"
+                    @click="rerun"
+                    :disabled="!options.shuffle"
+                    title="Shuffle again with a new seed"
+                    class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-bold text-slate-700 shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                      <path d="M21 3v7h-7"></path>
+                    </svg>
+                    <span class="lg:sr-only xl:not-sr-only">Re-run</span>
+                  </button>
+                </div>
               </div>
             </div>
+
+            <p class="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold leading-5 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">{{ fillNote }}</p>
           </section>
 
-          <section class="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-block transition-colors dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
-            <h2 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50">Pattern</h2>
-            <p class="mt-3 rounded-lg bg-amber-50 p-3 font-mono text-sm font-bold leading-6 text-amber-950 dark:bg-amber-950/50 dark:text-amber-100">{{ patternSummary }}</p>
-            <dl class="mt-4 grid grid-cols-2 gap-2 text-sm">
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-                <dt class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Sources</dt>
-                <dd class="mt-1 font-mono font-bold text-slate-950 dark:text-slate-100">{{ parsedEntries.length }}</dd>
-              </div>
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-                <dt class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Target</dt>
-                <dd class="mt-1 font-mono font-bold text-slate-950 dark:text-slate-100">{{ targetLength }}</dd>
-              </div>
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-                <dt class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Fill</dt>
-                <dd class="mt-1 font-mono font-bold text-slate-950 dark:text-slate-100">{{ options.fill }}</dd>
-              </div>
-              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950/60">
-                <dt class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Shuffle</dt>
-                <dd class="mt-1 font-mono font-bold text-slate-950 dark:text-slate-100">{{ options.shuffle ? "true" : "false" }}</dd>
-              </div>
-            </dl>
-          </section>
-        </aside>
-
-        <section class="min-w-0 space-y-6">
           <section>
-            <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 class="font-display text-2xl font-bold text-slate-950 dark:text-slate-50">Sources</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-400">Each row becomes a tuple argument passed to <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs dark:bg-slate-800">arrayMixer</code>.</p>
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <div class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <h2 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50">Sources</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Each card becomes a tuple passed to <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs dark:bg-slate-800">arrayMixer</code>.</p>
               </div>
               <button
                 type="button"
                 @click="addSource"
-                class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-950 px-3 text-sm font-extrabold text-white shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:bg-slate-100 dark:text-slate-950 dark:shadow-none"
+                class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-slate-950 px-3 text-sm font-extrabold text-white shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong dark:bg-slate-100 dark:text-slate-950 dark:shadow-none"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M5 12h14"></path>
@@ -260,14 +257,14 @@
               </button>
             </div>
 
-            <div class="grid gap-4 lg:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
               <article v-for="(entry, index) in entries" :key="entry.id" class="rounded-xl border border-slate-200 bg-white/95 p-4 shadow-block transition-colors dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
-                <div class="mb-4 flex items-start justify-between gap-3">
+                <div class="mb-3 flex items-start justify-between gap-3">
                   <div class="flex min-w-0 items-center gap-3">
-                    <span class="h-10 w-10 shrink-0 rounded-lg shadow-block dark:shadow-none" :class="palette(parsedEntries[index].colorIndex).dot"></span>
+                    <span class="h-9 w-9 shrink-0 rounded-lg shadow-block dark:shadow-none" :class="palette(parsedEntries[index].colorIndex).dot"></span>
                     <div class="min-w-0">
-                      <h3 class="truncate font-display text-lg font-bold text-slate-950 dark:text-slate-50">Source {{ index + 1 }}</h3>
-                      <p class="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{{ entry.groupId ? "shared source array" : "[count, items]" }}</p>
+                      <h3 class="truncate font-display text-base font-bold text-slate-950 dark:text-slate-50">Source {{ index + 1 }}</h3>
+                      <p class="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{{ parsedEntries[index].shared ? "same array as Source " + (parsedEntries[index].ownerIndex + 1) : "[count, items]" }}</p>
                     </div>
                   </div>
                   <div class="flex shrink-0 gap-1">
@@ -302,9 +299,17 @@
                   <label class="block min-w-0">
                     <span class="mb-1 block text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Variable</span>
                     <input
+                      v-if="!parsedEntries[index].shared"
                       type="text"
                       v-model="entry.name"
                       class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                    <input
+                      v-else
+                      type="text"
+                      :value="parsedEntries[index].name"
+                      disabled
+                      class="h-10 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm font-bold text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
                     >
                   </label>
                   <label class="block">
@@ -314,105 +319,174 @@
                       min="1"
                       step="1"
                       v-model.number="entry.count"
+                      :aria-invalid="!isPositiveInteger(entry.count)"
                       class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     >
                   </label>
                 </div>
 
-                <label class="mt-3 block">
-                  <span class="mb-1 block text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Items</span>
+                <div class="mt-3">
+                  <div class="mb-1 flex items-center justify-between gap-3">
+                    <span class="text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Items</span>
+                    <select
+                      v-if="entries.length > 1"
+                      :value="entry.sharedWith"
+                      @change="setSharing(entry, $event.target.value)"
+                      :aria-label="'Where the items of Source ' + (index + 1) + ' come from'"
+                      class="h-8 min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-700 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    >
+                      <option value="">Own list</option>
+                      <option v-for="target in sharingTargets(entry)" :key="target.id" :value="target.id">Same array as Source {{ target.number }} ({{ target.name }})</option>
+                    </select>
+                  </div>
                   <textarea
+                    v-if="!parsedEntries[index].shared"
                     rows="3"
                     v-model="entry.itemsText"
+                    :aria-label="'Items of Source ' + (index + 1)"
                     class="soft-scrollbar w-full resize-y rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-bold leading-6 text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   ></textarea>
-                </label>
+                  <p v-else class="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold leading-6 text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                    Takes the next items of <strong>{{ parsedEntries[index].name }}</strong>, continuing where Source {{ parsedEntries[index].ownerIndex + 1 }} stopped. Edit them there.
+                  </p>
+                </div>
               </article>
             </div>
           </section>
+        </div>
 
-          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-block transition-colors dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none">
-            <div class="flex flex-col gap-4 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 class="font-display text-2xl font-bold text-slate-950 dark:text-slate-50">Output</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-400">{{ outputMeta }}</p>
-              </div>
-              <div class="inline-flex self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-950">
-                <button
-                  type="button"
-                  @click="activeTab = 'visual'"
-                  class="rounded-md px-3 py-2 text-sm font-extrabold transition"
-                  :class="activeTab === 'visual' ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
-                >Visual</button>
-                <button
-                  type="button"
-                  @click="activeTab = 'array'"
-                  class="rounded-md px-3 py-2 text-sm font-extrabold transition"
-                  :class="activeTab === 'array' ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
-                >Array</button>
-                <button
-                  type="button"
-                  @click="activeTab = 'code'"
-                  class="rounded-md px-3 py-2 text-sm font-extrabold transition"
-                  :class="activeTab === 'code' ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
-                >Code</button>
-              </div>
+        <!-- After the inputs in the document; shown first on small screens and kept in view on large ones. -->
+        <section class="order-first flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-block transition-colors dark:border-slate-800 dark:bg-slate-900/95 dark:shadow-none lg:sticky lg:top-20 lg:order-none lg:max-h-[calc(100vh-6rem)] lg:self-start">
+          <div class="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <h2 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50">Output</h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">{{ outputMeta }}</p>
+            </div>
+            <div
+              role="tablist"
+              aria-label="Output view"
+              @keydown="onTabKey"
+              class="inline-flex shrink-0 self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-950"
+            >
+              <button
+                v-for="tab in tabs"
+                :key="tab.id"
+                :id="`tab-${tab.id}`"
+                type="button"
+                role="tab"
+                :aria-selected="activeTab === tab.id"
+                :aria-controls="`panel-${tab.id}`"
+                :tabindex="activeTab === tab.id ? 0 : -1"
+                @click="activeTab = tab.id"
+                class="rounded-md px-3 py-2 text-sm font-extrabold transition"
+                :class="activeTab === tab.id ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
+              >{{ tab.label }}</button>
+            </div>
+          </div>
+
+          <div class="soft-scrollbar min-h-0 p-4 lg:overflow-y-auto">
+            <div v-if="validationErrors.length" role="alert" class="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-bold leading-6 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+              {{ validationErrors.join(" ") }}
             </div>
 
-            <div class="p-4">
-              <section v-show="activeTab === 'visual'" aria-label="Visual output">
-                <div v-if="validationErrors.length" class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-bold leading-6 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-                  {{ validationErrors.join(" ") }}
-                </div>
-                <div v-else-if="mixed.length === 0" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
-                  No output yet. Add items or adjust the options.
-                </div>
-                <div v-else class="checker min-h-52 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span v-for="(item, index) in mixed" :key="`${item.groupKey}-${item.value}-${index}-${shuffleNonce}`" class="contents">
-                      <span
-                        v-show="item.sourceIndex === 0 && index !== 0"
-                        class="mx-1 h-10 w-px bg-slate-300 dark:bg-slate-700"
-                        aria-hidden="true"
-                      ></span>
-                      <span
-                        class="inline-flex min-h-10 min-w-10 max-w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-black shadow-block dark:shadow-none"
-                        :class="palette(item.sourceIndex).token"
-                        :title="item.sourceName"
-                      >{{ item.value }}</span>
-                    </span>
-                  </div>
-                </div>
-              </section>
+            <div class="mb-3 rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-950/50">
+              <h3 class="sr-only">Pattern</h3>
+              <p class="font-mono text-sm font-bold leading-6 text-amber-950 dark:text-amber-100">{{ patternSummary }}</p>
+              <dl class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-900 dark:text-amber-200">
+                <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Sources</dt><dd class="font-mono font-bold">{{ parsedEntries.length }}</dd></div>
+                <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Target</dt><dd class="font-mono font-bold">{{ targetLength }}</dd></div>
+                <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Fill</dt><dd class="font-mono font-bold">{{ effectiveFill }}</dd></div>
+                <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Shuffle</dt><dd class="font-mono font-bold">{{ options.shuffle ? "true" : "false" }}</dd></div>
+              </dl>
+            </div>
 
-              <section v-show="activeTab === 'array'" aria-label="Array output">
-                <pre class="soft-scrollbar max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-sm leading-7 text-slate-100" v-text="arrayOutput"></pre>
-              </section>
-
-              <section v-show="activeTab === 'code'" aria-label="Generated TypeScript">
-                <div class="mb-3 flex justify-end">
-                  <button
-                    type="button"
-                    @click="copy(codeSample)"
-                    class="inline-flex h-10 items-center gap-2 rounded-lg bg-sky-600 px-3 text-sm font-extrabold text-white shadow-block transition hover:-translate-y-0.5 hover:bg-sky-500 hover:shadow-blockStrong dark:shadow-none"
+            <section v-show="activeTab === 'visual'" id="panel-visual" role="tabpanel" tabindex="0" aria-label="Visual output">
+              <div v-if="mixed.length === 0" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                {{ validationErrors.length ? "Fix what the message above points out to see the result." : "No output yet. Add items or adjust the options." }}
+              </div>
+              <div v-else class="checker min-h-36 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
+                <p class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span class="sr-only">Colors:</span>
+                  <span v-for="source in legend" :key="source.id" class="inline-flex items-center gap-1.5">
+                    <span class="h-3 w-3 rounded-sm" :class="source.dot"></span>{{ source.name }}
+                  </span>
+                </p>
+                <ol class="space-y-2">
+                  <li
+                    v-for="(round, roundIndex) in roundView.rounds"
+                    :key="roundIndex"
+                    class="relative flex items-start gap-3"
+                    :class="roundIndex > 0 ? 'pt-2' : ''"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <rect width="14" height="14" x="8" y="8" rx="2"></rect>
-                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
-                    </svg>
-                    <span>Copy code</span>
-                  </button>
-                </div>
-                <pre class="soft-scrollbar max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-sm leading-7 text-slate-100"><code v-html="highlightedCode"></code></pre>
-              </section>
-            </div>
-          </section>
+                    <span v-if="roundIndex > 0" class="absolute inset-x-0 top-0 h-px bg-slate-300 dark:bg-slate-700" aria-hidden="true"></span>
+                    <span class="flex h-10 w-5 shrink-0 items-center justify-end font-mono text-xs font-bold text-slate-500 dark:text-slate-400"><span class="sr-only">Round </span>{{ roundIndex + 1 }}</span>
+                    <span class="flex min-w-0 flex-wrap items-center gap-2">
+                      <template v-for="part in round" :key="part.entry">
+                        <span v-for="({ item, repeated }, index) in part.items" :key="index" class="inline-flex max-w-full rounded-lg shadow-block dark:shadow-none dark:ring-1 dark:ring-white/20">
+                          <span
+                            class="inline-flex min-h-10 min-w-10 max-w-full items-center justify-center px-3 py-2 text-center text-sm font-black"
+                            :class="[palette(item.sourceIndex).token, repeated ? 'rounded-l-lg' : 'rounded-lg']"
+                            :title="item.sourceName"
+                          >{{ item.value }}<span class="sr-only">, from {{ item.sourceName }}</span></span>
+                          <span
+                            v-if="repeated"
+                            role="img"
+                            aria-label="repeat"
+                            class="inline-flex items-center rounded-r-lg border border-l-0 border-slate-400 bg-white px-1.5 text-sm font-black text-slate-700 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-200"
+                          >↻</span>
+                        </span>
+                        <span
+                          v-if="part.ranOut"
+                          class="inline-flex min-h-10 items-center rounded-lg border border-dashed border-slate-400 bg-white/80 px-2 text-xs font-bold text-slate-700 dark:border-slate-500 dark:bg-slate-900/80 dark:text-slate-200"
+                        >{{ parsedEntries[part.entry].name }} ran out</span>
+                      </template>
+                    </span>
+                  </li>
+                </ol>
+                <p class="mt-3 border-t border-slate-300 pt-3 text-sm font-semibold leading-6 text-slate-700 dark:border-slate-700 dark:text-slate-200">{{ endingText }}</p>
+                <p v-if="hasRepeats" class="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">↻ marks an item that had already been emitted.</p>
+              </div>
+            </section>
+
+            <section v-show="activeTab === 'array'" id="panel-array" role="tabpanel" tabindex="0" aria-label="Array output">
+              <pre class="soft-scrollbar max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-sm leading-7 text-slate-100 lg:max-h-none" v-text="arrayOutput"></pre>
+            </section>
+
+            <section v-show="activeTab === 'code'" id="panel-code" role="tabpanel" tabindex="0" aria-label="Generated TypeScript">
+              <div class="mb-3 flex justify-end">
+                <button
+                  type="button"
+                  @click="copy(codeSample, 'code')"
+                  class="inline-flex h-10 items-center gap-2 rounded-lg bg-sky-600 px-3 text-sm font-extrabold text-white shadow-block transition hover:-translate-y-0.5 hover:bg-sky-500 hover:shadow-blockStrong dark:shadow-none"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect width="14" height="14" x="8" y="8" rx="2"></rect>
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+                  </svg>
+                  <span>{{ toastFor === "code" && toast ? toast : "Copy code" }}</span>
+                </button>
+              </div>
+              <pre class="soft-scrollbar max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-sm leading-7 text-slate-100 lg:max-h-none"><code v-html="highlightedCode"></code></pre>
+            </section>
+          </div>
         </section>
       </section>
     </div>
+    <div class="sr-only" role="status">{{ toast }}</div>
   </main>
 
-  <script>
+  <script type="module">
+    import {
+      MAX_SEED,
+      decodeState,
+      describeRounds,
+      encodeState,
+      seededRandom,
+      seededRandomCode,
+      splitItems,
+      tabAfterKey,
+    } from "./logic.js";
+
     window.addEventListener("load", () => {
       const { createApp } = Vue;
 
@@ -421,13 +495,24 @@
           let sourceId = 0;
           const clone = (value) => JSON.parse(JSON.stringify(value));
 
-          const createSource = (name, count, items, groupId) => ({
+          const createSource = (name, count, items) => ({
             id: `${name}-${sourceId++}`,
             name,
             count,
             itemsText: items.join("\n"),
-            groupId: groupId || "",
+            sharedWith: "",
           });
+
+          // A second entry for the array of `owner`: same items, its own count.
+          const reuseSource = (owner, count) => ({
+            id: `${owner.name}-${sourceId++}`,
+            name: owner.name,
+            count,
+            itemsText: "",
+            sharedWith: owner.id,
+          });
+
+          const related = createSource("related", 4, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"]);
 
           const presets = [
             {
@@ -436,7 +521,7 @@
               summary: "A classic feed monetization rhythm.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "skip", shuffle: false },
+              options: { fill: "", shuffle: false },
               entries: [
                 createSource("photos", 2, ["photo-01", "photo-02", "photo-03", "photo-04", "photo-05", "photo-06"]),
                 createSource("ads", 1, ["ad-01", "ad-02", "ad-03"]),
@@ -448,7 +533,7 @@
               summary: "Editorial blocks with gallery breaks.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "skip", shuffle: false },
+              options: { fill: "", shuffle: false },
               entries: [
                 createSource("paragraphs", 4, ["intro", "context", "quote", "detail", "analysis", "wrap-up", "notes", "links"]),
                 createSource("media", 2, ["image-01", "image-02", "image-03", "image-04"]),
@@ -460,11 +545,11 @@
               summary: "Reuse the same array in two positions.",
               limitEnabled: false,
               limitValue: 14,
-              options: { fill: "skip", shuffle: false },
+              options: { fill: "", shuffle: false },
               entries: [
-                createSource("related", 4, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"], "related-shared"),
+                related,
                 createSource("sponsored", 2, ["sponsor-01", "sponsor-02", "sponsor-03", "sponsor-04"]),
-                createSource("related", 2, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"], "related-shared"),
+                reuseSource(related, 2),
               ],
             },
             {
@@ -498,7 +583,7 @@
               summary: "Randomize inputs, then drop empty ones.",
               limitEnabled: false,
               limitValue: 9,
-              options: { fill: "skip", shuffle: true },
+              options: { fill: "", shuffle: true },
               entries: [
                 createSource("primary", 1, ["alpha", "bravo", "charlie"]),
                 createSource("secondary", 2, ["delta", "echo", "foxtrot", "golf", "hotel", "india"]),
@@ -519,38 +604,51 @@
             limitValue: presets[0].limitValue,
             options: clone(presets[0].options),
             palettes: [
-              { dot: "bg-sky-500", token: "bg-sky-500 text-white" },
-              { dot: "bg-rose-500", token: "bg-rose-500 text-white" },
+              // Each pair of background and text passes WCAG AA for normal text (4.5:1).
+              { dot: "bg-sky-700", token: "bg-sky-700 text-white" },
+              { dot: "bg-rose-700", token: "bg-rose-700 text-white" },
               { dot: "bg-amber-400", token: "bg-amber-400 text-slate-950" },
-              { dot: "bg-emerald-500", token: "bg-emerald-500 text-white" },
-              { dot: "bg-violet-500", token: "bg-violet-500 text-white" },
-              { dot: "bg-orange-500", token: "bg-orange-500 text-white" },
+              { dot: "bg-emerald-700", token: "bg-emerald-700 text-white" },
+              { dot: "bg-violet-700", token: "bg-violet-700 text-white" },
+              { dot: "bg-orange-700", token: "bg-orange-700 text-white" },
             ],
             presets,
+            seed: 1,
             selectedPreset: presets[0].id,
-            shuffleNonce: 0,
             sourceId,
+            tabs: [
+              { id: "visual", label: "Visual" },
+              { id: "array", label: "Array" },
+              { id: "code", label: "Code" },
+            ],
+            // The setup a link brought, kept so that it can be restored.
+            linked: null,
             toast: "",
+            // Which copy button shows the message.
+            toastFor: "code",
           };
         },
 
         computed: {
           parsedEntries() {
-            const firstIndexByGroup = new Map();
+            const byId = new Map(this.entries.map((entry, index) => [entry.id, { entry, index }]));
 
             return this.entries.map((entry, index) => {
-              const groupKey = entry.groupId || entry.id;
-              if (!firstIndexByGroup.has(groupKey)) firstIndexByGroup.set(groupKey, index);
+              // An entry that reuses an array takes its name and its items from the entry that owns it.
+              const target = byId.get(entry.sharedWith);
+              const owner = target && !target.entry.sharedWith ? target : { entry, index };
 
               return {
                 id: entry.id,
+                shared: owner.entry !== entry,
+                ownerIndex: owner.index,
                 // Entries that share a source array share its color.
-                colorIndex: firstIndexByGroup.get(groupKey),
-                groupKey,
-                name: entry.name || `source${index + 1}`,
+                colorIndex: owner.index,
+                groupKey: owner.entry.id,
+                name: owner.entry.name || `source${owner.index + 1}`,
                 count: this.positiveCount(entry.count),
                 rawCount: entry.count,
-                items: this.parseItems(entry.itemsText),
+                items: splitItems(owner.entry.itemsText),
                 sourceIndex: index,
               };
             });
@@ -567,14 +665,19 @@
               errors.push("limit must be a non-negative integer.");
             }
 
-            this.entries.forEach((entry, index) => {
-              const label = entry.name || `Source ${index + 1}`;
+            if (this.options.shuffle && !this.isValidSeed(this.seed)) {
+              errors.push(`The shuffle seed must be a whole number from 0 to ${MAX_SEED}.`);
+            }
 
-              if (!this.isPositiveInteger(entry.count)) {
+            this.parsedEntries.forEach((entry, index) => {
+              const label = this.entries[index].name || `Source ${index + 1}`;
+
+              if (!this.isPositiveInteger(entry.rawCount)) {
                 errors.push(`${label} count must be a positive integer.`);
               }
 
-              if (this.parseItems(entry.itemsText).length === 0) {
+              // The items of a reused array are checked on the entry that owns them.
+              if (!entry.shared && entry.items.length === 0) {
                 errors.push(`${label} needs at least one item.`);
               }
             });
@@ -597,11 +700,27 @@
               : this.totalItems;
           },
 
+          // What the library does when the call has no `fill`.
+          defaultFill() {
+            return this.limitEnabled ? "repeat" : "skip";
+          },
+
+          effectiveFill() {
+            return this.options.fill || this.defaultFill;
+          },
+
+          fillNote() {
+            const explanation = this.fillCopy[this.effectiveFill];
+            if (this.options.fill) return explanation;
+
+            return `Library default ${this.limitEnabled ? "with" : "without"} a limit. ${explanation}`;
+          },
+
           patternSummary() {
             const pattern = this.parsedEntries
               .map((entry) => `${entry.count} ${entry.name}`)
-              .join(" -> ");
-            return `${pattern || "No sources"} -> ${this.options.fill}`;
+              .join(" \u2192 ");
+            return `${pattern || "No sources"} \u2192 ${this.effectiveFill}`;
           },
 
           mixed() {
@@ -623,14 +742,90 @@
               return [entry.count, sources.get(entry.groupKey)];
             });
 
-            const options = { fill: this.options.fill };
+            // With the default selected, the choice of strategy is left to the library.
+            const options = {};
+            if (this.options.fill) options.fill = this.options.fill;
             if (this.limitEnabled) options.limit = Number(this.limitValue);
             if (this.options.shuffle) {
               options.shuffle = true;
-              options.random = this.seededRandom(`shuffle-${this.shuffleNonce}`);
+              options.random = seededRandom(Number(this.seed));
             }
 
             return ArrayMixer.arrayMixer(...entries, options);
+          },
+
+          activePreset() {
+            return this.presets.find((preset) => preset.id === this.selectedPreset);
+          },
+
+          presetNote() {
+            return this.activePreset
+              ? `${this.activePreset.summary} Load a pattern, then tweak the tuples and options.`
+              : "This setup came from a link. Tweak it, or load a preset to start from a known pattern.";
+          },
+
+          // The setup as it goes in a link, or null while it has errors.
+          shareState() {
+            if (this.validationErrors.length) return null;
+
+            return {
+              sources: this.parsedEntries.map((entry, index) => (entry.shared
+                ? { count: entry.count, sameAs: entry.ownerIndex }
+                : { name: this.entries[index].name, count: entry.count, items: entry.items })),
+              limit: this.limitEnabled ? Number(this.limitValue) : null,
+              fill: this.options.fill,
+              seed: this.options.shuffle ? Number(this.seed) : null,
+              preset: this.selectedPreset,
+            };
+          },
+
+          // Only text that reads back is written to the address or copied,
+          // which leaves out a setup that is too long or out of range for a link.
+          shareHash() {
+            const hash = this.shareState ? encodeState(this.shareState) : "";
+            return decodeState(hash) ? hash : "";
+          },
+
+          shareLink() {
+            return this.shareHash ? `${location.origin}${location.pathname}#${this.shareHash}` : "";
+          },
+
+          // The result round by round, with what a flat list does not show.
+          roundView() {
+            return describeRounds({
+              pattern: this.parsedEntries.map((entry) => ({ source: entry.groupKey, count: entry.count })),
+              result: this.mixed,
+              sourceOf: (item) => item.groupKey,
+              sizes: new Map(this.parsedEntries.map((entry) => [entry.groupKey, entry.items.length])),
+              fill: this.effectiveFill,
+              limit: this.limitEnabled ? Number(this.limitValue) : undefined,
+            });
+          },
+
+          // One entry per source array, for the legend that maps colors to sources.
+          legend() {
+            return this.parsedEntries
+              .filter((entry) => !entry.shared)
+              .map((entry) => ({ id: entry.id, name: entry.name, dot: this.palette(entry.colorIndex).dot }));
+          },
+
+          hasRepeats() {
+            return this.roundView.rounds.some((round) => round.some((part) => part.items.some((entry) => entry.repeated)));
+          },
+
+          endingText() {
+            const { reason, source } = this.roundView.ending;
+            const limit = Number(this.limitValue);
+            const stopper = this.parsedEntries.find((entry) => entry.groupKey === source);
+            const reasons = {
+              complete: "every item was emitted once.",
+              limit: `the limit of ${limit} was reached.`,
+              "default-length": `without a limit the result is as long as all the sources together (${this.totalItems}).`,
+              stopped: `${stopper ? stopper.name : "a source"} ran out and fill is stop${this.limitEnabled ? `, before the limit of ${limit}` : ""}.`,
+              exhausted: `every source ran out before the limit of ${limit}.`,
+            };
+
+            return `Ended after ${this.mixed.length} item${this.mixed.length === 1 ? "" : "s"}: ${reasons[reason]}`;
           },
 
           outputMeta() {
@@ -658,20 +853,33 @@
 
             const optionParts = [];
             if (this.limitEnabled) optionParts.push(`limit: ${this.isValidLimit(this.limitValue) ? Number(this.limitValue) : this.targetLength}`);
-            if (this.options.shuffle) optionParts.push("shuffle: true");
-            // The library defaults to "repeat" with a limit and to "skip" without one.
-            const defaultFill = this.limitEnabled ? "repeat" : "skip";
-            if (this.options.fill !== defaultFill) optionParts.push(`fill: "${this.options.fill}"`);
+            if (this.options.shuffle) optionParts.push("shuffle: true", "random");
+            if (this.options.fill) optionParts.push(`fill: "${this.options.fill}"`);
 
             const optionsArg = optionParts.length ? [`  { ${optionParts.join(", ")} }`] : [];
             const args = tupleArgs.concat(optionsArg).join(",\n");
 
-            return `import { arrayMixer } from "array-mixer";\n\n${declarations}\n\nconst mixed = arrayMixer(\n${args}\n);`;
+            // With shuffle on, the sample declares the generator the page is using, with the same seed.
+            const generator = this.options.shuffle ? `\n\n${seededRandomCode(Number(this.seed))}` : "";
+
+            return `import { arrayMixer } from "array-mixer";\n\n${declarations}${generator}\n\nconst mixed = arrayMixer(\n${args}\n);`;
           },
 
           highlightedCode() {
             return this.highlightCode(this.codeSample);
           },
+        },
+
+        watch: {
+          // Keeps the address in step with the setup, without adding history entries.
+          shareHash(hash) {
+            if (hash && `#${hash}` !== location.hash) history.replaceState(null, "", `#${hash}`);
+          },
+        },
+
+        created() {
+          this.loadFromAddress();
+          window.addEventListener("hashchange", () => this.loadFromAddress());
         },
 
         methods: {
@@ -694,13 +902,6 @@
             return this.palettes[index % this.palettes.length];
           },
 
-          parseItems(value) {
-            return String(value)
-              .split(/\n|,/)
-              .map((item) => item.trim())
-              .filter(Boolean);
-          },
-
           isPositiveInteger(value) {
             return Number.isInteger(Number(value)) && Number(value) > 0;
           },
@@ -711,6 +912,10 @@
 
           isValidLimit(value) {
             return Number.isInteger(Number(value)) && Number(value) >= 0;
+          },
+
+          isValidSeed(value) {
+            return value !== "" && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= MAX_SEED;
           },
 
           cleanName(value, index) {
@@ -737,23 +942,6 @@
             return byGroup;
           },
 
-          seededRandom(seedText) {
-            let seed = 2166136261;
-
-            for (let i = 0; i < seedText.length; i++) {
-              seed ^= seedText.charCodeAt(i);
-              seed = Math.imul(seed, 16777619);
-            }
-
-            return () => {
-              seed += 0x6D2B79F5;
-              let value = seed;
-              value = Math.imul(value ^ (value >>> 15), value | 1);
-              value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-              return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-            };
-          },
-
           loadPreset(id) {
             const preset = this.presets.find((item) => item.id === id) || this.presets[0];
             this.selectedPreset = preset.id;
@@ -761,12 +949,49 @@
             this.options = this.clone(preset.options);
             this.limitEnabled = preset.limitEnabled;
             this.limitValue = preset.limitValue;
-            this.shuffleNonce += 1;
+            this.seed = 1;
             this.activeTab = "visual";
           },
 
           resetPreset() {
-            this.loadPreset(this.selectedPreset);
+            if (this.activePreset) this.loadPreset(this.selectedPreset);
+            else this.applyState(this.linked);
+          },
+
+          // Restores the setup written in the address, when there is one and it is valid.
+          loadFromAddress() {
+            const hash = location.hash.slice(1);
+            if (hash === this.shareHash) return;
+
+            const state = decodeState(hash);
+            if (state) this.applyState(state);
+          },
+
+          applyState(state) {
+            const entries = state.sources.map((source) => ({
+              id: `linked-${this.sourceId++}`,
+              name: source.name || "",
+              count: source.count,
+              itemsText: (source.items || []).join("\n"),
+              sharedWith: "",
+            }));
+
+            state.sources.forEach((source, index) => {
+              if (!("sameAs" in source)) return;
+              entries[index].sharedWith = entries[source.sameAs].id;
+              entries[index].name = entries[source.sameAs].name;
+            });
+
+            const preset = this.presets.find((item) => item.id === state.preset);
+
+            this.entries = entries;
+            this.options = { fill: state.fill, shuffle: state.seed !== null };
+            this.limitEnabled = state.limit !== null;
+            this.limitValue = state.limit !== null ? state.limit : entries.reduce((sum, entry) => sum + splitItems(entry.itemsText).length, 0);
+            this.seed = state.seed !== null ? state.seed : 1;
+            this.selectedPreset = preset ? preset.id : "";
+            this.linked = preset ? null : state;
+            this.activeTab = "visual";
           },
 
           addSource() {
@@ -776,13 +1001,53 @@
               name: `source${next}`,
               count: 1,
               itemsText: `item-${next}-01\nitem-${next}-02\nitem-${next}-03`,
-              groupId: "",
+              sharedWith: "",
             });
           },
 
           removeSource(index) {
             if (this.entries.length === 1) return;
-            this.entries.splice(index, 1);
+
+            // Entries that reused the removed array keep it: the first one takes it over.
+            const [removed] = this.entries.splice(index, 1);
+            const [heir, ...others] = this.entries.filter((entry) => entry.sharedWith === removed.id);
+            if (!heir) return;
+
+            heir.sharedWith = "";
+            heir.name = removed.name;
+            heir.itemsText = removed.itemsText;
+            others.forEach((entry) => { entry.sharedWith = heir.id; });
+          },
+
+          // Entries whose array another entry can reuse.
+          sharingTargets(entry) {
+            return this.entries
+              .map((candidate, index) => ({
+                id: candidate.id,
+                number: index + 1,
+                name: candidate.name || `source${index + 1}`,
+                owns: !candidate.sharedWith,
+              }))
+              .filter((candidate) => candidate.owns && candidate.id !== entry.id);
+          },
+
+          setSharing(entry, ownerId) {
+            if (!ownerId) {
+              // Back to a list of its own, starting from the items it was reusing.
+              const owner = this.entries.find((candidate) => candidate.id === entry.sharedWith);
+              if (owner) {
+                entry.name = `${owner.name}Copy`;
+                entry.itemsText = owner.itemsText;
+              }
+              entry.sharedWith = "";
+              return;
+            }
+
+            // Entries that reused this entry's array follow it to the new one.
+            this.entries.forEach((candidate) => {
+              if (candidate.sharedWith === entry.id) candidate.sharedWith = ownerId;
+            });
+            entry.sharedWith = ownerId;
           },
 
           moveSource(index, direction) {
@@ -791,22 +1056,32 @@
             [this.entries[index], this.entries[target]] = [this.entries[target], this.entries[index]];
           },
 
+          // Shuffles again: picks a new six-digit seed, which is easy to read and to share.
           rerun() {
-            this.shuffleNonce += 1;
+            this.seed = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
           },
 
-          copy(text) {
-            navigator.clipboard.writeText(text).then(() => {
-              this.toast = "Copied";
+          // The arrow keys, Home and End move between the tabs, as in any tab list.
+          onTabKey(event) {
+            const next = tabAfterKey(this.tabs.map((tab) => tab.id), this.activeTab, event.key);
+            if (next === this.activeTab) return;
+
+            event.preventDefault();
+            this.activeTab = next;
+            this.$nextTick(() => document.getElementById(`tab-${next}`).focus());
+          },
+
+          // Copies text and shows the outcome on the button that was pressed.
+          copy(text, button) {
+            const show = (message, time) => {
+              this.toastFor = button;
+              this.toast = message;
               window.setTimeout(() => {
                 this.toast = "";
-              }, 1400);
-            }).catch(() => {
-              this.toast = "Copy failed";
-              window.setTimeout(() => {
-                this.toast = "";
-              }, 1800);
-            });
+              }, time);
+            };
+
+            navigator.clipboard.writeText(text).then(() => show("Copied", 1400)).catch(() => show("Copy failed", 1800));
           },
 
           escapeHtml(value) {
@@ -818,16 +1093,25 @@
           },
 
           highlightCode(code) {
+            return code
+              .split("\n")
+              .map((line) => (line.trimStart().startsWith("//")
+                ? `<span class="text-slate-400">${this.escapeHtml(line)}</span>`
+                : this.highlightLine(line)))
+              .join("\n");
+          },
+
+          highlightLine(code) {
             const stringPattern = /"(?:\\.|[^"\\])*"/g;
             let html = "";
             let lastIndex = 0;
             let match;
 
             const highlightTokens = (value) => this.escapeHtml(value)
-              .replace(/\b(arrayMixer|import|from|const|true|false|limit|fill|shuffle|\d+)\b/g, (token) => {
+              .replace(/\b(arrayMixer|import|from|const|let|return|true|false|limit|fill|shuffle|random|\d+)\b/g, (token) => {
                 if (/^\d+$/.test(token)) return `<span class="text-fuchsia-300">${token}</span>`;
                 if (token === "arrayMixer") return `<span class="text-yellow-300">${token}</span>`;
-                if (["limit", "fill", "shuffle"].includes(token)) return `<span class="text-orange-300">${token}</span>`;
+                if (["limit", "fill", "shuffle", "random"].includes(token)) return `<span class="text-orange-300">${token}</span>`;
                 return `<span class="text-sky-300">${token}</span>`;
               });
 

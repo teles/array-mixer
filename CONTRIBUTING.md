@@ -60,6 +60,10 @@ The pages in `docs/` and `playground/` are published to GitHub Pages by the `Pag
 | `pnpm site:css` | Regenerates `site-assets/tailwind.css` from the classes used in the pages |
 | `pnpm site:css:check` | Fails when `site-assets/tailwind.css` is out of date |
 
+The logic of the playground that does not touch the page lives in `playground/logic.js` and is covered by `playground/logic.test.js`, which runs with the other unit tests.
+
+The "Open this example in the playground" links in the README carry the setup of each example. A unit test reads them back, so when an example changes, open it in the playground, press "Copy link" and paste the new address.
+
 `site-assets/tailwind.css` is generated and committed. Run `pnpm site:css` after adding or removing Tailwind classes in a page.
 
 ## Running tests
