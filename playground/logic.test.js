@@ -11,6 +11,7 @@ import {
     seededRandomCode,
     splitItems,
     splitRounds,
+    tabAfterKey,
 } from "./logic.js";
 
 const tag = (source, values) => values.map((value) => ({ source, value }));
@@ -493,5 +494,24 @@ describe("the playground links in the README", () => {
     test("the shuffled ones keep their order, and differ from each other", () => {
         expect(mix(states[9])).toEqual(mix(states[9]));
         expect(mix(states[9])).not.toEqual(mix(states[10]));
+    });
+});
+
+describe("tabAfterKey", () => {
+    const tabs = ["visual", "array", "code"];
+
+    test.each([
+        ["ArrowRight", "visual", "array"],
+        ["ArrowRight", "code", "visual"],
+        ["ArrowLeft", "array", "visual"],
+        ["ArrowLeft", "visual", "code"],
+        ["Home", "code", "visual"],
+        ["End", "visual", "code"],
+    ])("%s on %s selects %s", (key, current, expected) => {
+        expect(tabAfterKey(tabs, current, key)).toBe(expected);
+    });
+
+    test.each(["Enter", " ", "a", "ArrowDown", "Tab", "constructor", "toString"])("keeps the selection for the key %j", (key) => {
+        expect(tabAfterKey(tabs, "array", key)).toBe("array");
     });
 });

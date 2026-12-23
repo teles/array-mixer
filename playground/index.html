@@ -169,6 +169,7 @@
                   step="1"
                   v-model.number="limitValue"
                   :disabled="!limitEnabled"
+                  :aria-invalid="limitEnabled && !isValidLimit(limitValue)"
                   aria-label="Limit"
                   class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                 >
@@ -212,6 +213,7 @@
                     step="1"
                     v-model.number="seed"
                     :disabled="!options.shuffle"
+                    :aria-invalid="options.shuffle && !isValidSeed(seed)"
                     aria-label="Shuffle seed"
                     title="Seed: the same seed always gives the same order."
                     class="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
@@ -317,6 +319,7 @@
                       min="1"
                       step="1"
                       v-model.number="entry.count"
+                      :aria-invalid="!isPositiveInteger(entry.count)"
                       class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     >
                   </label>
@@ -359,29 +362,33 @@
               <h2 class="font-display text-xl font-bold text-slate-950 dark:text-slate-50">Output</h2>
               <p class="text-sm text-slate-500 dark:text-slate-400">{{ outputMeta }}</p>
             </div>
-            <div class="inline-flex shrink-0 self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-950">
+            <div
+              role="tablist"
+              aria-label="Output view"
+              @keydown="onTabKey"
+              class="inline-flex shrink-0 self-start rounded-lg bg-slate-100 p-1 dark:bg-slate-950"
+            >
               <button
+                v-for="tab in tabs"
+                :key="tab.id"
+                :id="`tab-${tab.id}`"
                 type="button"
-                @click="activeTab = 'visual'"
+                role="tab"
+                :aria-selected="activeTab === tab.id"
+                :aria-controls="`panel-${tab.id}`"
+                :tabindex="activeTab === tab.id ? 0 : -1"
+                @click="activeTab = tab.id"
                 class="rounded-md px-3 py-2 text-sm font-extrabold transition"
-                :class="activeTab === 'visual' ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
-              >Visual</button>
-              <button
-                type="button"
-                @click="activeTab = 'array'"
-                class="rounded-md px-3 py-2 text-sm font-extrabold transition"
-                :class="activeTab === 'array' ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
-              >Array</button>
-              <button
-                type="button"
-                @click="activeTab = 'code'"
-                class="rounded-md px-3 py-2 text-sm font-extrabold transition"
-                :class="activeTab === 'code' ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-500 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
-              >Code</button>
+                :class="activeTab === tab.id ? 'bg-white text-slate-950 shadow-block dark:bg-slate-800 dark:text-white dark:shadow-none' : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'"
+              >{{ tab.label }}</button>
             </div>
           </div>
 
           <div class="soft-scrollbar min-h-0 p-4 lg:overflow-y-auto">
+            <div v-if="validationErrors.length" role="alert" class="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm font-bold leading-6 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+              {{ validationErrors.join(" ") }}
+            </div>
+
             <div class="mb-3 rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-950/50">
               <h3 class="sr-only">Pattern</h3>
               <p class="font-mono text-sm font-bold leading-6 text-amber-950 dark:text-amber-100">{{ patternSummary }}</p>
@@ -393,14 +400,17 @@
               </dl>
             </div>
 
-            <section v-show="activeTab === 'visual'" aria-label="Visual output">
-              <div v-if="validationErrors.length" class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-bold leading-6 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-                {{ validationErrors.join(" ") }}
-              </div>
-              <div v-else-if="mixed.length === 0" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
-                No output yet. Add items or adjust the options.
+            <section v-show="activeTab === 'visual'" id="panel-visual" role="tabpanel" tabindex="0" aria-label="Visual output">
+              <div v-if="mixed.length === 0" class="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                {{ validationErrors.length ? "Fix what the message above points out to see the result." : "No output yet. Add items or adjust the options." }}
               </div>
               <div v-else class="checker min-h-36 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
+                <p class="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span class="sr-only">Colors:</span>
+                  <span v-for="source in legend" :key="source.id" class="inline-flex items-center gap-1.5">
+                    <span class="h-3 w-3 rounded-sm" :class="source.dot"></span>{{ source.name }}
+                  </span>
+                </p>
                 <ol class="space-y-2">
                   <li
                     v-for="(round, roundIndex) in roundView.rounds"
@@ -412,12 +422,12 @@
                     <span class="flex h-10 w-5 shrink-0 items-center justify-end font-mono text-xs font-bold text-slate-500 dark:text-slate-400"><span class="sr-only">Round </span>{{ roundIndex + 1 }}</span>
                     <span class="flex min-w-0 flex-wrap items-center gap-2">
                       <template v-for="part in round" :key="part.entry">
-                        <span v-for="({ item, repeated }, index) in part.items" :key="index" class="inline-flex max-w-full rounded-lg shadow-block dark:shadow-none">
+                        <span v-for="({ item, repeated }, index) in part.items" :key="index" class="inline-flex max-w-full rounded-lg shadow-block dark:shadow-none dark:ring-1 dark:ring-white/20">
                           <span
                             class="inline-flex min-h-10 min-w-10 max-w-full items-center justify-center px-3 py-2 text-center text-sm font-black"
                             :class="[palette(item.sourceIndex).token, repeated ? 'rounded-l-lg' : 'rounded-lg']"
                             :title="item.sourceName"
-                          >{{ item.value }}</span>
+                          >{{ item.value }}<span class="sr-only">, from {{ item.sourceName }}</span></span>
                           <span
                             v-if="repeated"
                             role="img"
@@ -438,11 +448,11 @@
               </div>
             </section>
 
-            <section v-show="activeTab === 'array'" aria-label="Array output">
+            <section v-show="activeTab === 'array'" id="panel-array" role="tabpanel" tabindex="0" aria-label="Array output">
               <pre class="soft-scrollbar max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-sm leading-7 text-slate-100 lg:max-h-none" v-text="arrayOutput"></pre>
             </section>
 
-            <section v-show="activeTab === 'code'" aria-label="Generated TypeScript">
+            <section v-show="activeTab === 'code'" id="panel-code" role="tabpanel" tabindex="0" aria-label="Generated TypeScript">
               <div class="mb-3 flex justify-end">
                 <button
                   type="button"
@@ -462,6 +472,7 @@
         </section>
       </section>
     </div>
+    <div class="sr-only" role="status">{{ toast }}</div>
   </main>
 
   <script type="module">
@@ -473,6 +484,7 @@
       seededRandom,
       seededRandomCode,
       splitItems,
+      tabAfterKey,
     } from "./logic.js";
 
     window.addEventListener("load", () => {
@@ -592,17 +604,23 @@
             limitValue: presets[0].limitValue,
             options: clone(presets[0].options),
             palettes: [
-              { dot: "bg-sky-500", token: "bg-sky-500 text-white" },
-              { dot: "bg-rose-500", token: "bg-rose-500 text-white" },
+              // Each pair of background and text passes WCAG AA for normal text (4.5:1).
+              { dot: "bg-sky-700", token: "bg-sky-700 text-white" },
+              { dot: "bg-rose-700", token: "bg-rose-700 text-white" },
               { dot: "bg-amber-400", token: "bg-amber-400 text-slate-950" },
-              { dot: "bg-emerald-500", token: "bg-emerald-500 text-white" },
-              { dot: "bg-violet-500", token: "bg-violet-500 text-white" },
-              { dot: "bg-orange-500", token: "bg-orange-500 text-white" },
+              { dot: "bg-emerald-700", token: "bg-emerald-700 text-white" },
+              { dot: "bg-violet-700", token: "bg-violet-700 text-white" },
+              { dot: "bg-orange-700", token: "bg-orange-700 text-white" },
             ],
             presets,
             seed: 1,
             selectedPreset: presets[0].id,
             sourceId,
+            tabs: [
+              { id: "visual", label: "Visual" },
+              { id: "array", label: "Array" },
+              { id: "code", label: "Code" },
+            ],
             // The setup a link brought, kept so that it can be restored.
             linked: null,
             toast: "",
@@ -782,6 +800,13 @@
               fill: this.effectiveFill,
               limit: this.limitEnabled ? Number(this.limitValue) : undefined,
             });
+          },
+
+          // One entry per source array, for the legend that maps colors to sources.
+          legend() {
+            return this.parsedEntries
+              .filter((entry) => !entry.shared)
+              .map((entry) => ({ id: entry.id, name: entry.name, dot: this.palette(entry.colorIndex).dot }));
           },
 
           hasRepeats() {
@@ -1034,6 +1059,16 @@
           // Shuffles again: picks a new six-digit seed, which is easy to read and to share.
           rerun() {
             this.seed = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+          },
+
+          // The arrow keys, Home and End move between the tabs, as in any tab list.
+          onTabKey(event) {
+            const next = tabAfterKey(this.tabs.map((tab) => tab.id), this.activeTab, event.key);
+            if (next === this.activeTab) return;
+
+            event.preventDefault();
+            this.activeTab = next;
+            this.$nextTick(() => document.getElementById(`tab-${next}`).focus());
           },
 
           // Copies text and shows the outcome on the button that was pressed.

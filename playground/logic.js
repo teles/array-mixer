@@ -365,3 +365,26 @@ export function decodeState(text) {
 
     return sources && options ? { sources, ...options } : null;
 }
+
+/** Where each key takes the selection in a list of tabs that wraps around. */
+const TAB_MOVES = new Map([
+    ["ArrowRight", (index, total) => (index + 1) % total],
+    ["ArrowLeft", (index, total) => (index - 1 + total) % total],
+    ["Home", () => 0],
+    ["End", (index, total) => total - 1],
+]);
+
+/**
+ * The tab to select after a key press in a tab list: the arrows move to the
+ * next and the previous tab and wrap around, Home and End go to the ends.
+ *
+ * @param {string[]} ids The tabs, in order.
+ * @param {string} current The selected tab.
+ * @param {string} key The `key` of the keyboard event.
+ * @returns {string} The tab to select, which is `current` for any other key.
+ */
+export function tabAfterKey(ids, current, key) {
+    const move = TAB_MOVES.get(key);
+
+    return move ? ids[move(ids.indexOf(current), ids.length)] : current;
+}
