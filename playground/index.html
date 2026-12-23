@@ -267,7 +267,7 @@
                     <span class="h-10 w-10 shrink-0 rounded-lg shadow-block dark:shadow-none" :class="palette(parsedEntries[index].colorIndex).dot"></span>
                     <div class="min-w-0">
                       <h3 class="truncate font-display text-lg font-bold text-slate-950 dark:text-slate-50">Source {{ index + 1 }}</h3>
-                      <p class="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{{ entry.groupId ? "shared source array" : "[count, items]" }}</p>
+                      <p class="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{{ parsedEntries[index].shared ? "same array as Source " + (parsedEntries[index].ownerIndex + 1) : "[count, items]" }}</p>
                     </div>
                   </div>
                   <div class="flex shrink-0 gap-1">
@@ -302,9 +302,17 @@
                   <label class="block min-w-0">
                     <span class="mb-1 block text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Variable</span>
                     <input
+                      v-if="!parsedEntries[index].shared"
                       type="text"
                       v-model="entry.name"
                       class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    >
+                    <input
+                      v-else
+                      type="text"
+                      :value="parsedEntries[index].name"
+                      disabled
+                      class="h-10 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm font-bold text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
                     >
                   </label>
                   <label class="block">
@@ -319,14 +327,31 @@
                   </label>
                 </div>
 
-                <label class="mt-3 block">
-                  <span class="mb-1 block text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Items</span>
+                <div class="mt-3">
+                  <div class="mb-1 flex items-center justify-between gap-3">
+                    <span class="text-xs font-extrabold uppercase text-slate-500 dark:text-slate-400">Items</span>
+                    <select
+                      v-if="entries.length > 1"
+                      :value="entry.sharedWith"
+                      @change="setSharing(entry, $event.target.value)"
+                      :aria-label="'Where the items of Source ' + (index + 1) + ' come from'"
+                      class="h-8 min-w-0 rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-700 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    >
+                      <option value="">Own list</option>
+                      <option v-for="target in sharingTargets(entry)" :key="target.id" :value="target.id">Same array as Source {{ target.number }} ({{ target.name }})</option>
+                    </select>
+                  </div>
                   <textarea
+                    v-if="!parsedEntries[index].shared"
                     rows="3"
                     v-model="entry.itemsText"
+                    :aria-label="'Items of Source ' + (index + 1)"
                     class="soft-scrollbar w-full resize-y rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-bold leading-6 text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   ></textarea>
-                </label>
+                  <p v-else class="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold leading-6 text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                    Takes the next items of <strong>{{ parsedEntries[index].name }}</strong>, continuing where Source {{ parsedEntries[index].ownerIndex + 1 }} stopped. Edit them there.
+                  </p>
+                </div>
               </article>
             </div>
           </section>
@@ -421,13 +446,24 @@
           let sourceId = 0;
           const clone = (value) => JSON.parse(JSON.stringify(value));
 
-          const createSource = (name, count, items, groupId) => ({
+          const createSource = (name, count, items) => ({
             id: `${name}-${sourceId++}`,
             name,
             count,
             itemsText: items.join("\n"),
-            groupId: groupId || "",
+            sharedWith: "",
           });
+
+          // A second entry for the array of `owner`: same items, its own count.
+          const reuseSource = (owner, count) => ({
+            id: `${owner.name}-${sourceId++}`,
+            name: owner.name,
+            count,
+            itemsText: "",
+            sharedWith: owner.id,
+          });
+
+          const related = createSource("related", 4, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"]);
 
           const presets = [
             {
@@ -462,9 +498,9 @@
               limitValue: 14,
               options: { fill: "skip", shuffle: false },
               entries: [
-                createSource("related", 4, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"], "related-shared"),
+                related,
                 createSource("sponsored", 2, ["sponsor-01", "sponsor-02", "sponsor-03", "sponsor-04"]),
-                createSource("related", 2, ["rel-01", "rel-02", "rel-03", "rel-04", "rel-05", "rel-06", "rel-07", "rel-08"], "related-shared"),
+                reuseSource(related, 2),
               ],
             },
             {
@@ -536,21 +572,24 @@
 
         computed: {
           parsedEntries() {
-            const firstIndexByGroup = new Map();
+            const byId = new Map(this.entries.map((entry, index) => [entry.id, { entry, index }]));
 
             return this.entries.map((entry, index) => {
-              const groupKey = entry.groupId || entry.id;
-              if (!firstIndexByGroup.has(groupKey)) firstIndexByGroup.set(groupKey, index);
+              // An entry that reuses an array takes its name and its items from the entry that owns it.
+              const target = byId.get(entry.sharedWith);
+              const owner = target && !target.entry.sharedWith ? target : { entry, index };
 
               return {
                 id: entry.id,
+                shared: owner.entry !== entry,
+                ownerIndex: owner.index,
                 // Entries that share a source array share its color.
-                colorIndex: firstIndexByGroup.get(groupKey),
-                groupKey,
-                name: entry.name || `source${index + 1}`,
+                colorIndex: owner.index,
+                groupKey: owner.entry.id,
+                name: owner.entry.name || `source${owner.index + 1}`,
                 count: this.positiveCount(entry.count),
                 rawCount: entry.count,
-                items: this.parseItems(entry.itemsText),
+                items: this.parseItems(owner.entry.itemsText),
                 sourceIndex: index,
               };
             });
@@ -567,14 +606,15 @@
               errors.push("limit must be a non-negative integer.");
             }
 
-            this.entries.forEach((entry, index) => {
-              const label = entry.name || `Source ${index + 1}`;
+            this.parsedEntries.forEach((entry, index) => {
+              const label = this.entries[index].name || `Source ${index + 1}`;
 
-              if (!this.isPositiveInteger(entry.count)) {
+              if (!this.isPositiveInteger(entry.rawCount)) {
                 errors.push(`${label} count must be a positive integer.`);
               }
 
-              if (this.parseItems(entry.itemsText).length === 0) {
+              // The items of a reused array are checked on the entry that owns them.
+              if (!entry.shared && entry.items.length === 0) {
                 errors.push(`${label} needs at least one item.`);
               }
             });
@@ -776,13 +816,53 @@
               name: `source${next}`,
               count: 1,
               itemsText: `item-${next}-01\nitem-${next}-02\nitem-${next}-03`,
-              groupId: "",
+              sharedWith: "",
             });
           },
 
           removeSource(index) {
             if (this.entries.length === 1) return;
-            this.entries.splice(index, 1);
+
+            // Entries that reused the removed array keep it: the first one takes it over.
+            const [removed] = this.entries.splice(index, 1);
+            const [heir, ...others] = this.entries.filter((entry) => entry.sharedWith === removed.id);
+            if (!heir) return;
+
+            heir.sharedWith = "";
+            heir.name = removed.name;
+            heir.itemsText = removed.itemsText;
+            others.forEach((entry) => { entry.sharedWith = heir.id; });
+          },
+
+          // Entries whose array another entry can reuse.
+          sharingTargets(entry) {
+            return this.entries
+              .map((candidate, index) => ({
+                id: candidate.id,
+                number: index + 1,
+                name: candidate.name || `source${index + 1}`,
+                owns: !candidate.sharedWith,
+              }))
+              .filter((candidate) => candidate.owns && candidate.id !== entry.id);
+          },
+
+          setSharing(entry, ownerId) {
+            if (!ownerId) {
+              // Back to a list of its own, starting from the items it was reusing.
+              const owner = this.entries.find((candidate) => candidate.id === entry.sharedWith);
+              if (owner) {
+                entry.name = `${owner.name}Copy`;
+                entry.itemsText = owner.itemsText;
+              }
+              entry.sharedWith = "";
+              return;
+            }
+
+            // Entries that reused this entry's array follow it to the new one.
+            this.entries.forEach((candidate) => {
+              if (candidate.sharedWith === entry.id) candidate.sharedWith = ownerId;
+            });
+            entry.sharedWith = ownerId;
           },
 
           moveSource(index, direction) {
