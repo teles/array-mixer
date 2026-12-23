@@ -185,11 +185,15 @@ Invalid runtime input throws clear errors:
 
 ## Examples
 
+Each example has a link that opens it in the playground with sample data, ready to tweak.
+
 ### 1) For every 7 photos display an ad
 
 ```ts
 arrayMixer([7, photos], [1, ads]);
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=photos&c1=7&i1=photo-01,photo-02,photo-03,photo-04,photo-05,photo-06,photo-07,photo-08,photo-09,photo-10,photo-11,photo-12,photo-13,photo-14&n2=ads&c2=1&i2=ad-01,ad-02)
 
 ### 2) For every 4 paragraphs include 2 images
 
@@ -197,11 +201,15 @@ arrayMixer([7, photos], [1, ads]);
 arrayMixer([4, paragraphs], [2, images]);
 ```
 
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=paragraphs&c1=4&i1=paragraph-01,paragraph-02,paragraph-03,paragraph-04,paragraph-05,paragraph-06,paragraph-07,paragraph-08&n2=images&c2=2&i2=image-01,image-02,image-03,image-04)
+
 ### 3) In a group of 8 related links, reserve positions 5–6 for sponsored
 
 ```ts
 arrayMixer([4, related], [2, sponsored], [2, related]);
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=related&c1=4&i1=related-01,related-02,related-03,related-04,related-05,related-06&n2=sponsored&c2=2&i2=sponsored-01,sponsored-02&c3=2&u3=1)
 
 ### 4) Display a list of songs with hits sprinkled in
 
@@ -209,11 +217,15 @@ arrayMixer([4, related], [2, sponsored], [2, related]);
 arrayMixer([10, songs], [2, hits]);
 ```
 
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=songs&c1=10&i1=song-01,song-02,song-03,song-04,song-05,song-06,song-07,song-08,song-09,song-10,song-11,song-12,song-13,song-14,song-15,song-16,song-17,song-18,song-19,song-20&n2=hits&c2=2&i2=hit-01,hit-02,hit-03,hit-04)
+
 ### 5) Cycle puppies, kittens, and penguins in sequence
 
 ```ts
 const mixed = arrayMixer([1, puppies], [1, kittens], [1, penguins]);
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=puppies&c1=1&i1=%F0%9F%90%B6,%F0%9F%90%B6,%F0%9F%90%B6&n2=kittens&c2=1&i2=%F0%9F%90%B1,%F0%9F%90%B1,%F0%9F%90%B1&n3=penguins&c3=1&i3=%F0%9F%90%A7,%F0%9F%90%A7,%F0%9F%90%A7)
 
 | `puppies`     | `kittens`     | `penguins`    | `mixed`                                  |
 |---------------|---------------|---------------|------------------------------------------|
@@ -224,6 +236,8 @@ const mixed = arrayMixer([1, puppies], [1, kittens], [1, penguins]);
 ```ts
 arrayMixer([2, medium], [3, small], [1, large]);
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=medium&c1=2&i1=m0,m1,m2,m3,m4&n2=small&c2=3&i2=s0,s1,s2,s3,s4,s5,s6,s7,s8&n3=large&c3=1&i3=l0,l1,l2)
 
 <div>
   <img src="./.readme/images/m0.svg" align="left">
@@ -251,6 +265,8 @@ arrayMixer([2, medium], [3, small], [1, large]);
 arrayMixer([3, articles], [1, ads], { limit: 20 });
 ```
 
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=articles&c1=3&i1=article-01,article-02,article-03,article-04,article-05,article-06&n2=ads&c2=1&i2=ad-01,ad-02&limit=20)
+
 The result is exactly 20 items long; arrays cycle as needed (`fill: "repeat"` is the default when `limit` is set).
 
 ### 8) Stop when any source runs out
@@ -263,6 +279,8 @@ arrayMixer(
 );
 // => [1, 2, 9, 3, 4]
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=first&c1=2&i1=1,2,3,4&n2=second&c2=1&i2=9&limit=100&fill=stop)
 
 ### 9) Drop exhausted groups, keep the rest going
 
@@ -277,6 +295,8 @@ arrayMixer(
 // => ["a", "x", "b", "y", "z", "w"]
 ```
 
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=first&c1=1&i1=a,b&n2=second&c2=1&i2=x,y,z,w&limit=10&fill=skip)
+
 The result has 6 items instead of 10, because nothing is left to emit.
 
 ### 10) Shuffle each source before mixing
@@ -284,6 +304,8 @@ The result has 6 items instead of 10, because nothing is left to emit.
 ```ts
 arrayMixer([2, ads], [5, articles], { shuffle: true });
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=ads&c1=2&i1=ad-01,ad-02,ad-03,ad-04&n2=articles&c2=5&i2=article-01,article-02,article-03,article-04,article-05,article-06,article-07,article-08,article-09,article-10&seed=1)
 
 ### 11) Shuffle in a reproducible order
 
@@ -300,6 +322,8 @@ const seeded = (seed: number) => () => {
 
 arrayMixer([2, ads], [5, articles], { shuffle: true, random: seeded(42) });
 ```
+
+[Open this example in the playground](https://teles.dev.br/array-mixer/playground/#n1=ads&c1=2&i1=ad-01,ad-02,ad-03,ad-04&n2=articles&c2=5&i2=article-01,article-02,article-03,article-04,article-05,article-06,article-07,article-08,article-09,article-10&seed=42)
 
 ## TypeScript support
 

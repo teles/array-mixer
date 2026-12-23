@@ -191,3 +191,177 @@ export function seededRandomCode(seed) {
         "};",
     ].join("\n");
 }
+
+/**
+ * Splits a list of items written as text: one per line, or separated by commas.
+ *
+ * @param {string} text
+ * @returns {string[]} The items, trimmed, without empty ones.
+ */
+export function splitItems(text) {
+    return String(text)
+        .split(/\n|,/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+}
+
+/** The longest state read from a link, in characters. */
+export const MAX_LINK_LENGTH = 2000;
+
+const MAX_LINK_SOURCES = 12;
+const MAX_LINK_COUNT = 100;
+const MAX_LINK_LIMIT = 1000;
+const LINK_FILLS = ["", "repeat", "skip", "stop"];
+const LINK_OPTIONS = ["limit", "fill", "seed", "preset"];
+
+function writeSource(params, source, number) {
+    if ("sameAs" in source) {
+        params.set(`c${number}`, String(source.count));
+        params.set(`u${number}`, String(source.sameAs + 1));
+
+        return;
+    }
+
+    params.set(`n${number}`, source.name);
+    params.set(`c${number}`, String(source.count));
+    params.set(`i${number}`, source.items.join(","));
+}
+
+const isSet = (value) => value !== null && value !== "";
+
+/**
+ * A playground setup, as it travels in a link.
+ *
+ * @typedef {object} LinkState
+ * @property {Array<{ name: string, count: number, items: string[] } | { count: number, sameAs: number }>} sources
+ *   The entries in call order. `sameAs` is the position of the entry whose array this one reuses.
+ * @property {number | null} limit The limit, or null when the call has none.
+ * @property {"" | "repeat" | "skip" | "stop"} fill The strategy, or "" to leave it to the library.
+ * @property {number | null} seed The shuffle seed, or null when shuffle is off.
+ * @property {string} preset The id of the preset the setup started from, or "".
+ */
+
+/**
+ * Writes a playground setup as the text of a link.
+ *
+ * Sources are numbered from 1: `n1` is the name, `c1` the count and `i1` the
+ * items, separated by commas. A source that reuses the array of another has
+ * `u3=1` in place of a name and items. `limit`, `fill`, `seed` and `preset`
+ * are present only when set.
+ *
+ * @param {LinkState} state
+ * @returns {string} The text to put after the `#` of the page address.
+ */
+export function encodeState(state) {
+    const params = new URLSearchParams();
+
+    state.sources.forEach((source, index) => writeSource(params, source, index + 1));
+    LINK_OPTIONS
+        .filter((key) => isSet(state[key]))
+        .forEach((key) => params.set(key, String(state[key])));
+
+    // Commas are allowed in this part of an address, and keep the lists readable.
+    return params.toString().replaceAll("%2C", ",");
+}
+
+const readText = (params, key) => params.get(key) ?? "";
+
+/** Whether a text is the plain decimal form of an integer in a range: no sign, space or exponent. */
+const isIntegerIn = (text, min, max) => /^\d{1,10}$/.test(text) && Number(text) >= min && Number(text) <= max;
+
+function readReuse(params, number, total, count) {
+    const owner = params.get(`u${number}`);
+    const valid = isIntegerIn(owner, 1, total) && Number(owner) !== number;
+
+    return valid ? { count, sameAs: Number(owner) - 1 } : null;
+}
+
+function readOwn(params, number, count) {
+    const name = readText(params, `n${number}`);
+    const items = splitItems(readText(params, `i${number}`));
+
+    return items.length > 0 ? { name, count, items } : null;
+}
+
+function readSource(params, number, total) {
+    const count = params.get(`c${number}`);
+
+    if (!isIntegerIn(count, 1, MAX_LINK_COUNT)) {
+        return null;
+    }
+
+    return params.has(`u${number}`)
+        ? readReuse(params, number, total, Number(count))
+        : readOwn(params, number, Number(count));
+}
+
+function countSources(params) {
+    let total = 0;
+
+    while (params.has(`c${total + 1}`)) {
+        total++;
+    }
+
+    return total;
+}
+
+/** A source that reuses an array must point to one that has items of its own. */
+const pointsToItems = (source, sources) => !("sameAs" in source) || "items" in sources[source.sameAs];
+
+const isSourceCount = (total) => total > 0 && total <= MAX_LINK_SOURCES;
+
+function readSources(params) {
+    const total = countSources(params);
+
+    if (!isSourceCount(total)) {
+        return null;
+    }
+
+    const sources = Array.from({ length: total }, (_, index) => readSource(params, index + 1, total));
+    const valid = sources.every(Boolean) && sources.every((source) => pointsToItems(source, sources));
+
+    return valid ? sources : null;
+}
+
+/** An optional whole number: null when absent, NaN when present but not valid. */
+function readNumber(params, key, max) {
+    if (!params.has(key)) {
+        return null;
+    }
+
+    return isIntegerIn(params.get(key), 0, max) ? Number(params.get(key)) : Number.NaN;
+}
+
+const areValidOptions = ({ limit, seed, fill, preset }) => ![limit, seed].some(Number.isNaN)
+    && LINK_FILLS.includes(fill)
+    && /^[a-z0-9-]{0,40}$/.test(preset);
+
+function readOptions(params) {
+    const options = {
+        limit: readNumber(params, "limit", MAX_LINK_LIMIT),
+        fill: readText(params, "fill"),
+        seed: readNumber(params, "seed", MAX_SEED),
+        preset: readText(params, "preset"),
+    };
+
+    return areValidOptions(options) ? options : null;
+}
+
+/**
+ * Reads a setup written by encodeState. Text that came from an address is not
+ * trusted: anything that is too long, incomplete or out of range gives null.
+ *
+ * @param {string} text The address of the page after the `#`.
+ * @returns {LinkState | null}
+ */
+export function decodeState(text) {
+    if (text.length > MAX_LINK_LENGTH) {
+        return null;
+    }
+
+    const params = new URLSearchParams(text);
+    const sources = readSources(params);
+    const options = readOptions(params);
+
+    return sources && options ? { sources, ...options } : null;
+}

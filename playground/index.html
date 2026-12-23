@@ -113,8 +113,21 @@
                 : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'"
             >{{ preset.name }}</button>
           </div>
+          <button
+            type="button"
+            @click="copy(shareLink, 'link')"
+            :disabled="!shareLink"
+            :title="shareLink ? 'Copy a link that opens this setup' : 'This setup cannot go in a link: fix the errors or make it shorter'"
+            class="inline-flex h-9 shrink-0 items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 shadow-block transition hover:-translate-y-0.5 hover:shadow-blockStrong disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:shadow-none sm:ml-auto sm:self-auto"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"></path>
+              <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"></path>
+            </svg>
+            <span>{{ toastFor === "link" && toast ? toast : "Copy link" }}</span>
+          </button>
         </div>
-        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ activePreset.summary }} Load a pattern, then tweak the tuples and options.</p>
+        <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">{{ presetNote }}</p>
       </section>
 
       <section id="playground" class="mt-4 grid gap-5 lg:grid-cols-2">
@@ -433,14 +446,14 @@
               <div class="mb-3 flex justify-end">
                 <button
                   type="button"
-                  @click="copy(codeSample)"
+                  @click="copy(codeSample, 'code')"
                   class="inline-flex h-10 items-center gap-2 rounded-lg bg-sky-600 px-3 text-sm font-extrabold text-white shadow-block transition hover:-translate-y-0.5 hover:bg-sky-500 hover:shadow-blockStrong dark:shadow-none"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect width="14" height="14" x="8" y="8" rx="2"></rect>
                     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
                   </svg>
-                  <span>{{ toast || "Copy code" }}</span>
+                  <span>{{ toastFor === "code" && toast ? toast : "Copy code" }}</span>
                 </button>
               </div>
               <pre class="soft-scrollbar max-h-[520px] overflow-auto rounded-lg bg-slate-950 p-4 font-mono text-sm leading-7 text-slate-100 lg:max-h-none"><code v-html="highlightedCode"></code></pre>
@@ -452,7 +465,15 @@
   </main>
 
   <script type="module">
-    import { MAX_SEED, describeRounds, seededRandom, seededRandomCode } from "./logic.js";
+    import {
+      MAX_SEED,
+      decodeState,
+      describeRounds,
+      encodeState,
+      seededRandom,
+      seededRandomCode,
+      splitItems,
+    } from "./logic.js";
 
     window.addEventListener("load", () => {
       const { createApp } = Vue;
@@ -582,7 +603,11 @@
             seed: 1,
             selectedPreset: presets[0].id,
             sourceId,
+            // The setup a link brought, kept so that it can be restored.
+            linked: null,
             toast: "",
+            // Which copy button shows the message.
+            toastFor: "code",
           };
         },
 
@@ -605,7 +630,7 @@
                 name: owner.entry.name || `source${owner.index + 1}`,
                 count: this.positiveCount(entry.count),
                 rawCount: entry.count,
-                items: this.parseItems(owner.entry.itemsText),
+                items: splitItems(owner.entry.itemsText),
                 sourceIndex: index,
               };
             });
@@ -715,6 +740,38 @@
             return this.presets.find((preset) => preset.id === this.selectedPreset);
           },
 
+          presetNote() {
+            return this.activePreset
+              ? `${this.activePreset.summary} Load a pattern, then tweak the tuples and options.`
+              : "This setup came from a link. Tweak it, or load a preset to start from a known pattern.";
+          },
+
+          // The setup as it goes in a link, or null while it has errors.
+          shareState() {
+            if (this.validationErrors.length) return null;
+
+            return {
+              sources: this.parsedEntries.map((entry, index) => (entry.shared
+                ? { count: entry.count, sameAs: entry.ownerIndex }
+                : { name: this.entries[index].name, count: entry.count, items: entry.items })),
+              limit: this.limitEnabled ? Number(this.limitValue) : null,
+              fill: this.options.fill,
+              seed: this.options.shuffle ? Number(this.seed) : null,
+              preset: this.selectedPreset,
+            };
+          },
+
+          // Only text that reads back is written to the address or copied,
+          // which leaves out a setup that is too long or out of range for a link.
+          shareHash() {
+            const hash = this.shareState ? encodeState(this.shareState) : "";
+            return decodeState(hash) ? hash : "";
+          },
+
+          shareLink() {
+            return this.shareHash ? `${location.origin}${location.pathname}#${this.shareHash}` : "";
+          },
+
           // The result round by round, with what a flat list does not show.
           roundView() {
             return describeRounds({
@@ -788,6 +845,18 @@
           },
         },
 
+        watch: {
+          // Keeps the address in step with the setup, without adding history entries.
+          shareHash(hash) {
+            if (hash && `#${hash}` !== location.hash) history.replaceState(null, "", `#${hash}`);
+          },
+        },
+
+        created() {
+          this.loadFromAddress();
+          window.addEventListener("hashchange", () => this.loadFromAddress());
+        },
+
         methods: {
           clone(value) {
             return JSON.parse(JSON.stringify(value));
@@ -806,13 +875,6 @@
 
           palette(index) {
             return this.palettes[index % this.palettes.length];
-          },
-
-          parseItems(value) {
-            return String(value)
-              .split(/\n|,/)
-              .map((item) => item.trim())
-              .filter(Boolean);
           },
 
           isPositiveInteger(value) {
@@ -867,7 +929,44 @@
           },
 
           resetPreset() {
-            this.loadPreset(this.selectedPreset);
+            if (this.activePreset) this.loadPreset(this.selectedPreset);
+            else this.applyState(this.linked);
+          },
+
+          // Restores the setup written in the address, when there is one and it is valid.
+          loadFromAddress() {
+            const hash = location.hash.slice(1);
+            if (hash === this.shareHash) return;
+
+            const state = decodeState(hash);
+            if (state) this.applyState(state);
+          },
+
+          applyState(state) {
+            const entries = state.sources.map((source) => ({
+              id: `linked-${this.sourceId++}`,
+              name: source.name || "",
+              count: source.count,
+              itemsText: (source.items || []).join("\n"),
+              sharedWith: "",
+            }));
+
+            state.sources.forEach((source, index) => {
+              if (!("sameAs" in source)) return;
+              entries[index].sharedWith = entries[source.sameAs].id;
+              entries[index].name = entries[source.sameAs].name;
+            });
+
+            const preset = this.presets.find((item) => item.id === state.preset);
+
+            this.entries = entries;
+            this.options = { fill: state.fill, shuffle: state.seed !== null };
+            this.limitEnabled = state.limit !== null;
+            this.limitValue = state.limit !== null ? state.limit : entries.reduce((sum, entry) => sum + splitItems(entry.itemsText).length, 0);
+            this.seed = state.seed !== null ? state.seed : 1;
+            this.selectedPreset = preset ? preset.id : "";
+            this.linked = preset ? null : state;
+            this.activeTab = "visual";
           },
 
           addSource() {
@@ -937,18 +1036,17 @@
             this.seed = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
           },
 
-          copy(text) {
-            navigator.clipboard.writeText(text).then(() => {
-              this.toast = "Copied";
+          // Copies text and shows the outcome on the button that was pressed.
+          copy(text, button) {
+            const show = (message, time) => {
+              this.toastFor = button;
+              this.toast = message;
               window.setTimeout(() => {
                 this.toast = "";
-              }, 1400);
-            }).catch(() => {
-              this.toast = "Copy failed";
-              window.setTimeout(() => {
-                this.toast = "";
-              }, 1800);
-            });
+              }, time);
+            };
+
+            navigator.clipboard.writeText(text).then(() => show("Copied", 1400)).catch(() => show("Copy failed", 1800));
           },
 
           escapeHtml(value) {
