@@ -10,9 +10,14 @@
     "unpkg": "./release/array-mixer.umd.js",
     "exports": {
         ".": {
-            "types": "./release/array-mixer.d.ts",
-            "import": "./release/array-mixer.es.js",
-            "require": "./release/array-mixer.cjs"
+            "import": {
+                "types": "./release/array-mixer.d.ts",
+                "default": "./release/array-mixer.es.js"
+            },
+            "require": {
+                "types": "./release/array-mixer.d.cts",
+                "default": "./release/array-mixer.cjs"
+            }
         }
     },
     "files": [
@@ -26,11 +31,13 @@
         "LICENSE"
     ],
     "scripts": {
-        "build": "vite build && tsc -p tsconfig.build.json",
+        "build": "vite build && pnpm run build:types",
+        "build:types": "tsc -p tsconfig.build.json && node -e \"require('node:fs').copyFileSync('release/array-mixer.d.ts', 'release/array-mixer.d.cts')\"",
         "test": "vitest run",
         "test:watch": "vitest",
         "coverage": "vitest run --coverage",
         "typecheck": "tsc --noEmit",
+        "check:exports": "pnpm dlx @arethetypeswrong/cli@0.18.6 --pack .",
         "prepublishOnly": "pnpm run typecheck && pnpm run test && pnpm run build",
         "readme": "node ./.readme/generateImages.ts"
     },
