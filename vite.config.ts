@@ -15,10 +15,10 @@ export default defineConfig({
         emptyOutDir: true,
     },
     test: {
-        include: ["src/**/*.test.ts"],
+        include: ["src/**/*.test.ts", "playground/**/*.test.js"],
         coverage: {
             provider: "v8",
-            include: ["src/array-mixer.ts"],
+            include: ["src/array-mixer.ts", "playground/logic.js"],
             reporter: ["text", "lcov", "html"],
             thresholds: {
                 statements: 100,
