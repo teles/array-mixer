@@ -43,6 +43,7 @@ pnpm install
 | `pnpm test:watch` | Runs the unit tests in watch mode |
 | `pnpm coverage` | Runs the unit tests and prints a coverage report |
 | `pnpm build` | Builds the ESM, CommonJS and UMD bundles and the type declarations |
+| `pnpm check:size` | Checks that the built bundles stay within their gzip budget |
 | `pnpm check:exports` | Checks that the built package resolves correctly for ESM and CommonJS consumers |
 | `pnpm readme` | Regenerates the block images used in the README (needs Node.js 22.18 or later) |
 
