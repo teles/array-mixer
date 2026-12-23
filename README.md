@@ -151,6 +151,7 @@ interface MixerOptions {
   limit?: number;
   shuffle?: boolean;
   fill?: "repeat" | "skip" | "stop";
+  random?: () => number;
 }
 ```
 
@@ -159,12 +160,14 @@ interface MixerOptions {
 | `limit`   | sum of input lengths | Forces a fixed result length. Useful for infinite feeds. |
 | `shuffle` | `false`     | Shuffles each input array (Fisher–Yates) before mixing. Inputs are not mutated. |
 | `fill`    | `"repeat"`  | What to do when an entry's source runs out: `"repeat"` cycles from the start, `"skip"` removes that group from further rounds, `"stop"` ends the result. |
+| `random`  | `Math.random` | Random number generator used by `shuffle`. Must return a number in `[0, 1)`. Pass a seeded generator to get the same order on every call. |
 
 Invalid runtime input throws clear errors:
 
 - `count` must be a positive integer.
 - `limit`, when provided, must be a non-negative integer.
 - `fill`, when provided, must be `"repeat"`, `"skip"`, or `"stop"`.
+- `random`, when provided, must be a function that returns a number in `[0, 1)`.
 - `options` must be a plain object. A `Map`, a `Set`, a class instance or any other object throws.
 - Unknown option names, such as a mistyped `limt`, throw instead of being ignored.
 
@@ -264,6 +267,22 @@ arrayMixer(
 
 ```ts
 arrayMixer([2, ads], [5, articles], { shuffle: true });
+```
+
+### 11) Shuffle in a reproducible order
+
+`shuffle` uses `Math.random` unless you pass your own generator. A seeded one gives the same order on every call, which keeps server and client renders in sync and makes tests deterministic.
+
+```ts
+// mulberry32, a small seeded generator. Any function returning a number in [0, 1) works.
+const seeded = (seed: number) => () => {
+  let t = (seed += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+arrayMixer([2, ads], [5, articles], { shuffle: true, random: seeded(42) });
 ```
 
 ## TypeScript support
