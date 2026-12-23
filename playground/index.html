@@ -167,6 +167,7 @@
                   v-model="options.fill"
                   class="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-950 outline-none ring-sky-500 transition focus:ring-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                 >
+                  <option value="">default ({{ defaultFill }})</option>
                   <option value="repeat">repeat</option>
                   <option value="skip">skip</option>
                   <option value="stop">stop</option>
@@ -206,7 +207,7 @@
               </div>
             </div>
 
-            <p class="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold leading-5 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">{{ fillCopy[options.fill] }}</p>
+            <p class="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs font-semibold leading-5 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">{{ fillNote }}</p>
           </section>
 
           <section>
@@ -361,7 +362,7 @@
               <dl class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-amber-900 dark:text-amber-200">
                 <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Sources</dt><dd class="font-mono font-bold">{{ parsedEntries.length }}</dd></div>
                 <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Target</dt><dd class="font-mono font-bold">{{ targetLength }}</dd></div>
-                <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Fill</dt><dd class="font-mono font-bold">{{ options.fill }}</dd></div>
+                <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Fill</dt><dd class="font-mono font-bold">{{ effectiveFill }}</dd></div>
                 <div class="flex gap-1.5"><dt class="font-bold uppercase opacity-70">Shuffle</dt><dd class="font-mono font-bold">{{ options.shuffle ? "true" : "false" }}</dd></div>
               </dl>
             </div>
@@ -454,7 +455,7 @@
               summary: "A classic feed monetization rhythm.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "skip", shuffle: false },
+              options: { fill: "", shuffle: false },
               entries: [
                 createSource("photos", 2, ["photo-01", "photo-02", "photo-03", "photo-04", "photo-05", "photo-06"]),
                 createSource("ads", 1, ["ad-01", "ad-02", "ad-03"]),
@@ -466,7 +467,7 @@
               summary: "Editorial blocks with gallery breaks.",
               limitEnabled: false,
               limitValue: 12,
-              options: { fill: "skip", shuffle: false },
+              options: { fill: "", shuffle: false },
               entries: [
                 createSource("paragraphs", 4, ["intro", "context", "quote", "detail", "analysis", "wrap-up", "notes", "links"]),
                 createSource("media", 2, ["image-01", "image-02", "image-03", "image-04"]),
@@ -478,7 +479,7 @@
               summary: "Reuse the same array in two positions.",
               limitEnabled: false,
               limitValue: 14,
-              options: { fill: "skip", shuffle: false },
+              options: { fill: "", shuffle: false },
               entries: [
                 related,
                 createSource("sponsored", 2, ["sponsor-01", "sponsor-02", "sponsor-03", "sponsor-04"]),
@@ -516,7 +517,7 @@
               summary: "Randomize inputs, then drop empty ones.",
               limitEnabled: false,
               limitValue: 9,
-              options: { fill: "skip", shuffle: true },
+              options: { fill: "", shuffle: true },
               entries: [
                 createSource("primary", 1, ["alpha", "bravo", "charlie"]),
                 createSource("secondary", 2, ["delta", "echo", "foxtrot", "golf", "hotel", "india"]),
@@ -619,11 +620,27 @@
               : this.totalItems;
           },
 
+          // What the library does when the call has no `fill`.
+          defaultFill() {
+            return this.limitEnabled ? "repeat" : "skip";
+          },
+
+          effectiveFill() {
+            return this.options.fill || this.defaultFill;
+          },
+
+          fillNote() {
+            const explanation = this.fillCopy[this.effectiveFill];
+            if (this.options.fill) return explanation;
+
+            return `Library default ${this.limitEnabled ? "with" : "without"} a limit. ${explanation}`;
+          },
+
           patternSummary() {
             const pattern = this.parsedEntries
               .map((entry) => `${entry.count} ${entry.name}`)
               .join(" -> ");
-            return `${pattern || "No sources"} -> ${this.options.fill}`;
+            return `${pattern || "No sources"} -> ${this.effectiveFill}`;
           },
 
           mixed() {
@@ -645,7 +662,9 @@
               return [entry.count, sources.get(entry.groupKey)];
             });
 
-            const options = { fill: this.options.fill };
+            // With the default selected, the choice of strategy is left to the library.
+            const options = {};
+            if (this.options.fill) options.fill = this.options.fill;
             if (this.limitEnabled) options.limit = Number(this.limitValue);
             if (this.options.shuffle) {
               options.shuffle = true;
@@ -701,9 +720,7 @@
             const optionParts = [];
             if (this.limitEnabled) optionParts.push(`limit: ${this.isValidLimit(this.limitValue) ? Number(this.limitValue) : this.targetLength}`);
             if (this.options.shuffle) optionParts.push("shuffle: true");
-            // The library defaults to "repeat" with a limit and to "skip" without one.
-            const defaultFill = this.limitEnabled ? "repeat" : "skip";
-            if (this.options.fill !== defaultFill) optionParts.push(`fill: "${this.options.fill}"`);
+            if (this.options.fill) optionParts.push(`fill: "${this.options.fill}"`);
 
             const optionsArg = optionParts.length ? [`  { ${optionParts.join(", ")} }`] : [];
             const args = tupleArgs.concat(optionsArg).join(",\n");
