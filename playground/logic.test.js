@@ -4,12 +4,19 @@ import { MAX_SEED, describeRounds, seededRandom, seededRandomCode, splitRounds }
 
 const tag = (source, values) => values.map((value) => ({ source, value }));
 const sourceOf = (item) => item.source;
-const values = (rounds) => rounds.map((round) => round.map((part) => part.items.map((item) => item.value)));
+const numbered = (name, length) => Array.from({ length }, (_, index) => `${name}${index + 1}`);
+
+/** Every combination of one value from each list. */
+const combinations = (...lists) => lists.reduce(
+    (rows, list) => rows.flatMap((row) => list.map((value) => [...row, value])),
+    [[]],
+);
 
 describe("splitRounds", () => {
-    const photos = tag("photos", ["p1", "p2", "p3", "p4", "p5", "p6"]);
-    const ads = tag("ads", ["a1", "a2", "a3"]);
+    const photos = tag("photos", numbered("p", 6));
+    const ads = tag("ads", numbered("a", 3));
     const pattern = [{ source: "photos", count: 2 }, { source: "ads", count: 1 }];
+    const values = (rounds) => rounds.map((round) => round.map((part) => part.items.map((item) => item.value)));
 
     test("groups a result into one array per pass over the pattern", () => {
         const result = arrayMixer([2, photos], [1, ads]);
@@ -52,8 +59,8 @@ describe("splitRounds", () => {
     });
 
     test("tells apart two entries that read from the same array", () => {
-        const related = tag("related", ["r1", "r2", "r3", "r4", "r5", "r6", "r7"]);
-        const sponsored = tag("sponsored", ["s1", "s2"]);
+        const related = tag("related", numbered("r", 7));
+        const sponsored = tag("sponsored", numbered("s", 2));
         const shared = [
             { source: "related", count: 2 },
             { source: "sponsored", count: 1 },
@@ -84,55 +91,50 @@ describe("splitRounds", () => {
         expect(values(splitRounds(pattern, result, sourceOf))).toEqual([[["p1", "p2"], []]]);
     });
 
+    const expectPartFits = (part, { source, count }) => {
+        expect(part.items.length).toBeLessThanOrEqual(count);
+        expect(part.items.every((item) => item.source === source)).toBe(true);
+    };
+
+    const expectFaithfulRounds = (rounds, entries, result, fill) => {
+        expect(rounds.flatMap((round) => round.flatMap((part) => part.items))).toEqual(result);
+        rounds.forEach((round) => round.forEach((part) => expectPartFits(part, entries[part.entry])));
+
+        // Sources that cycle never run out, so every round but the last is complete.
+        const complete = rounds.slice(0, fill === "repeat" ? -1 : 0);
+
+        complete.forEach((round) => {
+            expect(round.map((part) => part.items.length)).toEqual(entries.map((entry) => entry.count));
+        });
+    };
+
     test("loses no item and keeps the order, for any pattern, size and fill strategy", () => {
-        const fills = ["repeat", "skip", "stop"];
+        const sizes = [1, 2, 3, 4, 5];
+        const counts = [1, 2, 3];
+        const setups = combinations(sizes, sizes, counts, counts, ["repeat", "skip", "stop"]);
 
-        for (let sizeA = 1; sizeA <= 5; sizeA++) {
-            for (let sizeB = 1; sizeB <= 5; sizeB++) {
-                for (let countA = 1; countA <= 3; countA++) {
-                    for (let countB = 1; countB <= 3; countB++) {
-                        for (const fill of fills) {
-                            const a = tag("a", Array.from({ length: sizeA }, (_, index) => `a${index}`));
-                            const b = tag("b", Array.from({ length: sizeB }, (_, index) => `b${index}`));
-                            const entries = [{ source: "a", count: countA }, { source: "b", count: countB }];
-                            const result = arrayMixer([countA, a], [countB, b], { fill, limit: 12 });
-                            const rounds = splitRounds(entries, result, sourceOf);
+        expect(setups).toHaveLength(675);
 
-                            expect(rounds.flatMap((round) => round.flatMap((part) => part.items))).toEqual(result);
+        for (const [sizeA, sizeB, countA, countB, fill] of setups) {
+            const entries = [{ source: "a", count: countA }, { source: "b", count: countB }];
+            const result = arrayMixer(
+                [countA, tag("a", numbered("a", sizeA))],
+                [countB, tag("b", numbered("b", sizeB))],
+                { fill, limit: 12 },
+            );
 
-                            for (const round of rounds) {
-                                round.forEach((part, index) => {
-                                    const { source, count } = entries.at(index);
-
-                                    expect(part.items.length).toBeLessThanOrEqual(count);
-                                    expect(part.items.every((item) => item.source === source)).toBe(true);
-                                });
-                            }
-
-                            // Sources that cycle never run out, so every round but the last is complete.
-                            if (fill === "repeat") {
-                                for (const round of rounds.slice(0, -1)) {
-                                    expect(round.map((part) => part.items.length)).toEqual([countA, countB]);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            expectFaithfulRounds(splitRounds(entries, result, sourceOf), entries, result, fill);
         }
     });
 });
 
 describe("describeRounds", () => {
-    const describeMix = (entries, options = {}) => {
-        const arrays = new Map();
+    /** What the library does when the call has no fill. */
+    const defaultFill = (options) => ("limit" in options ? "repeat" : "skip");
 
-        for (const [, source, size] of entries) {
-            if (!arrays.has(source)) {
-                arrays.set(source, tag(source, Array.from({ length: size }, (_, index) => `${source}${index + 1}`)));
-            }
-        }
-
+    /** Mixes tagged arrays, one per source name, and describes the result. */
+    const describeMix = (entries, options) => {
+        const arrays = new Map(entries.map(([, source, size]) => [source, tag(source, numbered(source, size))]));
         const result = arrayMixer(...entries.map(([count, source]) => [count, arrays.get(source)]), options);
 
         return describeRounds({
@@ -140,18 +142,17 @@ describe("describeRounds", () => {
             result,
             sourceOf,
             sizes: new Map([...arrays].map(([source, items]) => [source, items.length])),
-            // What the library does when the call has no fill.
-            fill: options.fill ?? (options.limit === undefined ? "skip" : "repeat"),
+            fill: options.fill ?? defaultFill(options),
             limit: options.limit,
         });
     };
 
-    const marks = ({ rounds }) => rounds.map((round) => round
-        .map((part) => part.items.map(({ item, repeated }) => `${item.value}${repeated ? "*" : ""}`).join(" ") + (part.ranOut ? " (out)" : ""))
-        .join(" | "));
+    const mark = ({ item, repeated }) => `${item.value}${repeated ? "*" : ""}`;
+    const partMarks = (part) => `${part.items.map(mark).join(" ")}${part.ranOut ? " (out)" : ""}`;
+    const marks = ({ rounds }) => rounds.map((round) => round.map(partMarks).join(" | "));
 
     test("reports a result where every item was emitted once", () => {
-        const mix = describeMix([[2, "p", 6], [1, "a", 3]]);
+        const mix = describeMix([[2, "p", 6], [1, "a", 3]], {});
 
         expect(marks(mix)).toEqual(["p1 p2 | a1", "p3 p4 | a2", "p5 p6 | a3"]);
         expect(mix.ending).toEqual({ reason: "complete" });
@@ -208,7 +209,9 @@ describe("describeRounds", () => {
     test("reports an empty result that stopped without a pattern", () => {
         const mix = describeRounds({ pattern: [], result: [], sourceOf, sizes: new Map([["a", 1]]), fill: "stop" });
 
-        expect(mix).toEqual({ rounds: [], ending: { reason: "stopped", source: undefined } });
+        expect(mix.rounds).toEqual([]);
+        expect(mix.ending.reason).toBe("stopped");
+        expect("source" in mix.ending && typeof mix.ending.source).toBe("undefined");
     });
 
     test("reports a stop that happens when everything was emitted as complete", () => {
@@ -232,50 +235,52 @@ describe("describeRounds", () => {
     });
 
     test("marks a source read by two entries once, where it first comes up short", () => {
-        const mix = describeMix([[2, "r", 5], [1, "s", 4], [2, "r", 5]]);
+        const mix = describeMix([[2, "r", 5], [1, "s", 4], [2, "r", 5]], {});
 
         expect(marks(mix)).toEqual(["r1 r2 | s1 | r3 r4", "r5 (out) | s2 | ", " | s3 | ", " | s4 | "]);
         expect(mix.ending).toEqual({ reason: "complete" });
     });
 
+    /** For each reason an ending can give, whether it is true of the result. */
+    const reasonHolds = {
+        complete: ({ length, distinct, total }) => length === total && distinct === total,
+        limit: ({ length, limit }) => length === limit,
+        "default-length": ({ length, distinct, total, limit }) => typeof limit !== "number" && length === total && distinct < total,
+        stopped: ({ length, fill, target }) => fill === "stop" && length < target,
+        exhausted: ({ length, fill, limit, total }) => fill === "skip" && length < limit && length === total,
+    };
+
+    const expectSourcesMakeSense = ({ rounds, ending }, fill) => {
+        const out = rounds.flatMap((round) => round.filter((part) => part.ranOut).map((part) => part.entry));
+
+        // Each source runs out at most once, and a source that cycles never does.
+        expect(new Set(out).size).toBe(out.length);
+        expect(fill === "repeat" && out.length > 0).toBe(false);
+        expect(ending.reason !== "stopped" || ["a", "b"].includes(ending.source)).toBe(true);
+    };
+
+    const expectConsistent = (mix, { total, fill, limit }) => {
+        const items = mix.rounds.flatMap((round) => round.flatMap((part) => part.items));
+        const distinct = new Set(items.map(({ item }) => item)).size;
+        const facts = { length: items.length, distinct, total, fill, limit, target: limit ?? total };
+
+        // Every item beyond the first appearance of each one is marked, and only those.
+        expect(items.filter(({ repeated }) => repeated)).toHaveLength(items.length - distinct);
+        expect(reasonHolds[mix.ending.reason](facts)).toBe(true);
+        expectSourcesMakeSense(mix, fill);
+    };
+
     test("agrees with the library for any pattern, size, limit and fill strategy", () => {
-        for (let sizeA = 1; sizeA <= 4; sizeA++) {
-            for (let sizeB = 1; sizeB <= 4; sizeB++) {
-                for (let countA = 1; countA <= 3; countA++) {
-                    for (const fill of ["repeat", "skip", "stop"]) {
-                        for (const limit of [undefined, 1, 5, 12]) {
-                            const mix = describeMix([[countA, "a", sizeA], [2, "b", sizeB]], { fill, ...(limit === undefined ? {} : { limit }) });
-                            const items = mix.rounds.flatMap((round) => round.flatMap((part) => part.items));
-                            const length = items.length;
-                            const total = sizeA + sizeB;
-                            const distinct = new Set(items.map(({ item }) => item)).size;
+        const sizes = [1, 2, 3, 4];
+        const limits = [{}, { limit: 1 }, { limit: 5 }, { limit: 12 }];
+        const setups = combinations(sizes, sizes, [1, 2, 3], ["repeat", "skip", "stop"], limits);
 
-                            // Every item beyond the first appearance of each one is marked, and only those.
-                            expect(items.filter(({ repeated }) => repeated).length).toBe(length - distinct);
+        expect(setups).toHaveLength(576);
 
-                            const expected = {
-                                complete: length === total && distinct === total,
-                                limit: length === limit,
-                                "default-length": limit === undefined && length === total && distinct < total,
-                                stopped: fill === "stop" && length < (limit ?? total),
-                                exhausted: fill === "skip" && length < limit && length === total,
-                            };
+        for (const [sizeA, sizeB, countA, fill, limit] of setups) {
+            const mix = describeMix([[countA, "a", sizeA], [2, "b", sizeB]], { fill, ...limit });
 
-                            expect(expected[mix.ending.reason]).toBe(true);
-
-                            // Only sources that cannot cycle run out, and each one at most once.
-                            const out = mix.rounds.flatMap((round) => round.filter((part) => part.ranOut).map((part) => part.entry));
-
-                            expect(new Set(out).size).toBe(out.length);
-                            expect(fill === "repeat" ? out.length : 0).toBe(0);
-
-                            if (mix.ending.reason === "stopped") {
-                                expect(["a", "b"]).toContain(mix.ending.source);
-                            }
-                        }
-                    }
-                }
-            }
+            expectConsistent(mix, { total: sizeA + sizeB, fill, ...limit });
         }
     });
 });
@@ -299,12 +304,10 @@ describe("seededRandom", () => {
     });
 
     test("stays in the range the random option requires", () => {
-        const random = seededRandom(7);
+        const values = draw(seededRandom(7), 10000);
 
-        for (const value of draw(random, 10000)) {
-            expect(value).toBeGreaterThanOrEqual(0);
-            expect(value).toBeLessThan(1);
-        }
+        expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...values)).toBeLessThan(1);
     });
 
     test("shuffles the same way every time when passed to the library", () => {
@@ -320,16 +323,10 @@ describe("seededRandom", () => {
 describe("seededRandomCode", () => {
     // Runs the code the way a reader would, and hands back the generator it declares.
     const declared = (code) => new Function(`${code}\nreturn random;`)();
+    const draw = (random, times) => Array.from({ length: times }, () => random());
 
-    test("declares the same generator the page uses", () => {
-        for (const seed of [0, 1, 42, 123456, MAX_SEED]) {
-            const fromCode = declared(seededRandomCode(seed));
-            const fromPage = seededRandom(seed);
-
-            for (let index = 0; index < 200; index++) {
-                expect(fromCode()).toBe(fromPage());
-            }
-        }
+    test.each([0, 1, 42, 123456, MAX_SEED])("declares the same generator the page uses, for seed %i", (seed) => {
+        expect(draw(declared(seededRandomCode(seed)), 200)).toEqual(draw(seededRandom(seed), 200));
     });
 
     test("writes the seed into the code", () => {
