@@ -55,7 +55,7 @@ The pages in `docs/` and `playground/` are published to GitHub Pages by the `Pag
 
 | Command | What it does |
 |---------|--------------|
-| `pnpm site:build` | Assembles the site in `_site/` and checks its local references (run `pnpm build` first) |
+| `pnpm site:build` | Assembles the site in `_site/`, checks its local references and adds a content fingerprint to the address of each file the pages load (run `pnpm build` first) |
 | `pnpm site:preview` | Serves `_site/` locally |
 | `pnpm site:css` | Regenerates `site-assets/tailwind.css` from the classes used in the pages |
 | `pnpm site:css:check` | Fails when `site-assets/tailwind.css` is out of date |
