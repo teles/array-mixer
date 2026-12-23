@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { arrayMixer } from "../src/array-mixer";
-import { describeRounds, splitRounds } from "./logic.js";
+import { MAX_SEED, describeRounds, seededRandom, seededRandomCode, splitRounds } from "./logic.js";
 
 const tag = (source, values) => values.map((value) => ({ source, value }));
 const sourceOf = (item) => item.source;
@@ -277,5 +277,66 @@ describe("describeRounds", () => {
                 }
             }
         }
+    });
+});
+
+describe("seededRandom", () => {
+    const draw = (random, times) => Array.from({ length: times }, () => random());
+
+    test("gives the same sequence for the same seed", () => {
+        expect(draw(seededRandom(42), 50)).toEqual(draw(seededRandom(42), 50));
+    });
+
+    test("gives different sequences for different seeds", () => {
+        expect(draw(seededRandom(1), 5)).not.toEqual(draw(seededRandom(2), 5));
+    });
+
+    // A link or a code sample with a seed must keep giving the same order.
+    test("keeps the sequence of each seed stable", () => {
+        expect(draw(seededRandom(0), 3)).toEqual([0.26642920868471265, 0.0003297457005828619, 0.2232720274478197]);
+        expect(draw(seededRandom(1), 3)).toEqual([0.6270739405881613, 0.002735721180215478, 0.5274470399599522]);
+        expect(draw(seededRandom(MAX_SEED), 3)).toEqual([0.8964226141106337, 0.189478256739676, 0.7156526781618595]);
+    });
+
+    test("stays in the range the random option requires", () => {
+        const random = seededRandom(7);
+
+        for (const value of draw(random, 10000)) {
+            expect(value).toBeGreaterThanOrEqual(0);
+            expect(value).toBeLessThan(1);
+        }
+    });
+
+    test("shuffles the same way every time when passed to the library", () => {
+        const items = Array.from({ length: 20 }, (_, index) => index);
+        const shuffled = () => arrayMixer([1, items], { shuffle: true, random: seededRandom(3) });
+
+        expect(shuffled()).toEqual(shuffled());
+        expect(shuffled()).not.toEqual(items);
+        expect([...shuffled()].sort((a, b) => a - b)).toEqual(items);
+    });
+});
+
+describe("seededRandomCode", () => {
+    // Runs the code the way a reader would, and hands back the generator it declares.
+    const declared = (code) => new Function(`${code}\nreturn random;`)();
+
+    test("declares the same generator the page uses", () => {
+        for (const seed of [0, 1, 42, 123456, MAX_SEED]) {
+            const fromCode = declared(seededRandomCode(seed));
+            const fromPage = seededRandom(seed);
+
+            for (let index = 0; index < 200; index++) {
+                expect(fromCode()).toBe(fromPage());
+            }
+        }
+    });
+
+    test("writes the seed into the code", () => {
+        expect(seededRandomCode(123456)).toContain("let seed = 123456;");
+    });
+
+    test("has no type annotations, so it runs as JavaScript too", () => {
+        expect(seededRandomCode(1)).not.toMatch(/: (number|\(\))/);
     });
 });
