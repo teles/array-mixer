@@ -1,6 +1,17 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { arrayMixer } from "../src/array-mixer";
-import { MAX_SEED, describeRounds, seededRandom, seededRandomCode, splitRounds } from "./logic.js";
+import {
+    MAX_LINK_LENGTH,
+    MAX_SEED,
+    decodeState,
+    describeRounds,
+    encodeState,
+    seededRandom,
+    seededRandomCode,
+    splitItems,
+    splitRounds,
+} from "./logic.js";
 
 const tag = (source, values) => values.map((value) => ({ source, value }));
 const sourceOf = (item) => item.source;
@@ -335,5 +346,152 @@ describe("seededRandomCode", () => {
 
     test("has no type annotations, so it runs as JavaScript too", () => {
         expect(seededRandomCode(1)).not.toMatch(/: (number|\(\))/);
+    });
+});
+
+describe("splitItems", () => {
+    test("reads one item per line or per comma, without the spaces around them", () => {
+        expect(splitItems("a, b\n c ,d")).toEqual(["a", "b", "c", "d"]);
+    });
+
+    test("leaves out empty items", () => {
+        expect(splitItems(",a,,\n\n b ,")).toEqual(["a", "b"]);
+        expect(splitItems("")).toEqual([]);
+    });
+});
+
+describe("encodeState and decodeState", () => {
+    const photos = { name: "photos", count: 2, items: ["photo-01", "photo-02", "photo-03"] };
+    const ads = { name: "ads", count: 1, items: ["ad-01"] };
+    const plain = { sources: [photos, ads], limit: null, fill: "", seed: null, preset: "" };
+
+    test("writes a setup as readable text", () => {
+        expect(encodeState(plain)).toBe("n1=photos&c1=2&i1=photo-01,photo-02,photo-03&n2=ads&c2=1&i2=ad-01");
+    });
+
+    test("writes the options only when they are set", () => {
+        const state = { ...plain, limit: 12, fill: "skip", seed: 42, preset: "photo-ads" };
+
+        expect(encodeState(state)).toBe(`${encodeState(plain)}&limit=12&fill=skip&seed=42&preset=photo-ads`);
+    });
+
+    test("writes a limit and a seed of zero", () => {
+        expect(encodeState({ ...plain, limit: 0, seed: 0 })).toBe(`${encodeState(plain)}&limit=0&seed=0`);
+    });
+
+    test.each([
+        ["a plain setup", plain],
+        ["every option", { ...plain, limit: 12, fill: "stop", seed: MAX_SEED, preset: "stop-exhausted" }],
+        ["a limit and a seed of zero", { ...plain, limit: 0, seed: 0 }],
+        ["a reused array", { ...plain, sources: [photos, ads, { count: 3, sameAs: 0 }] }],
+        ["a reused array that comes first", { ...plain, sources: [{ count: 1, sameAs: 1 }, photos] }],
+        ["an empty name", { ...plain, sources: [{ ...photos, name: "" }] }],
+        ["names with punctuation", { ...plain, sources: [{ ...photos, name: "a&b=c, d #1 + 50%" }] }],
+        ["items with markup", { ...plain, sources: [{ ...ads, items: ["<b>bold</b>", "a&b=c", "100% #1", "x y"] }] }],
+        ["items in other scripts", { ...plain, sources: [{ ...ads, items: ["\u{1F436}", "\u00e7\u00e3o", "\u65e5\u672c"] }] }],
+    ])("reads back what it wrote: %s", (_, state) => {
+        expect(decodeState(encodeState(state))).toEqual(state);
+    });
+
+    test("ignores parameters it does not know", () => {
+        expect(decodeState(`utm_source=x&${encodeState(plain)}&zzz=1`)).toEqual(plain);
+    });
+
+    test("reads items the way the page reads them from a text field", () => {
+        expect(decodeState("n1=a&c1=1&i1=%20x%20,,y%0Az").sources).toEqual([{ name: "a", count: 1, items: ["x", "y", "z"] }]);
+    });
+
+    const base = encodeState(plain);
+
+    test.each([
+        ["nothing", ""],
+        ["an anchor of the page", "playground"],
+        ["text that is not a setup", "%E0%A4%A&%%%=<script>"],
+        ["a source without a count", "n1=a&i1=x"],
+        ["a source without items", "n1=a&c1=1"],
+        ["a source with only empty items", "n1=a&c1=1&i1=,%20,"],
+        ["a count of zero", "n1=a&c1=0&i1=x"],
+        ["a negative count", "n1=a&c1=-1&i1=x"],
+        ["a count with a fraction", "n1=a&c1=1.5&i1=x"],
+        ["a count with an exponent", "n1=a&c1=1e1&i1=x"],
+        ["a count with a space", "n1=a&c1=%201&i1=x"],
+        ["a count above the cap", "n1=a&c1=101&i1=x"],
+        ["a gap in the numbering", "n2=a&c2=1&i2=x"],
+        ["a source that reuses itself", "c1=1&u1=1"],
+        ["a source that reuses one that is not there", `${base}&c3=1&u3=4`],
+        ["a source that reuses position zero", `${base}&c3=1&u3=0`],
+        ["a source that reuses another reused one", `${base}&c3=1&u3=4&c4=1&u4=1`],
+        ["a limit that is not a number", `${base}&limit=ten`],
+        ["a negative limit", `${base}&limit=-1`],
+        ["a limit above the cap", `${base}&limit=1001`],
+        ["a strategy that does not exist", `${base}&fill=drop`],
+        ["a seed with a fraction", `${base}&seed=1.5`],
+        ["a seed above the largest one", `${base}&seed=${MAX_SEED + 1}`],
+        ["a preset id with markup", `${base}&preset=<b>`],
+    ])("gives null for %s", (_, text) => {
+        expect(decodeState(text)).toBeNull();
+    });
+
+    test("gives null for more sources than the cap", () => {
+        const sources = (total) => ({ ...plain, sources: Array.from({ length: total }, () => ads) });
+
+        expect(decodeState(encodeState(sources(12)))).not.toBeNull();
+        expect(decodeState(encodeState(sources(13)))).toBeNull();
+    });
+
+    test("gives null for text longer than the cap", () => {
+        const items = (total) => ({ ...plain, sources: [{ ...ads, items: Array.from({ length: total }, () => "x") }] });
+        const fits = encodeState(items(990));
+        const tooLong = encodeState(items(1000));
+
+        expect(fits.length).toBeLessThanOrEqual(MAX_LINK_LENGTH);
+        expect(decodeState(fits)).not.toBeNull();
+        expect(tooLong.length).toBeGreaterThan(MAX_LINK_LENGTH);
+        expect(decodeState(tooLong)).toBeNull();
+    });
+});
+
+describe("the playground links in the README", () => {
+    const readme = readFileSync("README.md", "utf8");
+    const links = [...readme.matchAll(/\]\(https:\/\/teles\.dev\.br\/array-mixer\/playground\/#([^)\s]+)\)/g)].map(([, text]) => text);
+    const states = links.map(decodeState);
+
+    const optionsOf = ({ limit, fill, seed }) => ({
+        ...(limit === null ? {} : { limit }),
+        ...(fill === "" ? {} : { fill }),
+        ...(seed === null ? {} : { shuffle: true, random: seededRandom(seed) }),
+    });
+
+    /** Calls the library the way the page does for a setup. */
+    const mix = (state) => {
+        const entries = state.sources.map((source, index) => [source.count, state.sources[source.sameAs ?? index].items]);
+
+        return arrayMixer(...entries, optionsOf(state));
+    };
+
+    test("there is one for each example", () => {
+        expect(links).toHaveLength(11);
+    });
+
+    test("each one is a setup the page accepts and can mix", () => {
+        expect(states.every(Boolean)).toBe(true);
+        expect(states.map((state) => mix(state).length > 0)).toEqual(links.map(() => true));
+    });
+
+    test("each one is written the way the page writes it", () => {
+        expect(states.map(encodeState)).toEqual(links);
+    });
+
+    test("they give the results the README states", () => {
+        expect(mix(states[4])).toEqual(["\u{1F436}", "\u{1F431}", "\u{1F427}", "\u{1F436}", "\u{1F431}", "\u{1F427}", "\u{1F436}", "\u{1F431}", "\u{1F427}"]);
+        expect(mix(states[5]).join(" ")).toBe("m0 m1 s0 s1 s2 l0 m2 m3 s3 s4 s5 l1 m4 s6 s7 s8 l2");
+        expect(mix(states[6])).toHaveLength(20);
+        expect(mix(states[7])).toEqual(["1", "2", "9", "3", "4"]);
+        expect(mix(states[8])).toEqual(["a", "x", "b", "y", "z", "w"]);
+    });
+
+    test("the shuffled ones keep their order, and differ from each other", () => {
+        expect(mix(states[9])).toEqual(mix(states[9]));
+        expect(mix(states[9])).not.toEqual(mix(states[10]));
     });
 });
