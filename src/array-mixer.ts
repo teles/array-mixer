@@ -28,13 +28,19 @@ export interface MixerOptions {
     shuffle?: boolean;
     /** What to do when an entry's source array is exhausted. Defaults to `"repeat"`. */
     fill?: FillStrategy;
+    /**
+     * Random number generator used by `shuffle`. It must return a number in
+     * `[0, 1)`, like `Math.random`, which is the default. Pass a seeded
+     * generator to get the same order on every call.
+     */
+    random?: () => number;
 }
 
 type AnyMixArgs<T> = Array<MixEntry<T> | MixerOptions | undefined>;
 
 const fillStrategies = new Set<FillStrategy>(["repeat", "skip", "stop"]);
 
-const optionNames: readonly string[] = ["limit", "shuffle", "fill"];
+const optionNames: readonly string[] = ["limit", "shuffle", "fill", "random"];
 
 // Any non-array object in the last position is meant as the options argument.
 const isOptionsCandidate = (value: unknown): value is object =>
@@ -63,7 +69,7 @@ const validateOptions = (value: object): MixerOptions => {
     for (const name of Object.keys(value)) {
         if (!optionNames.includes(name)) {
             throw new TypeError(
-                `arrayMixer received an unknown option "${name}"; valid options are "limit", "shuffle", and "fill".`,
+                `arrayMixer received an unknown option "${name}"; valid options are "limit", "shuffle", "fill", and "random".`,
             );
         }
     }
@@ -88,6 +94,12 @@ const validateOptions = (value: object): MixerOptions => {
     if (options.shuffle !== undefined && typeof options.shuffle !== "boolean") {
         throw new TypeError(
             `arrayMixer option "shuffle" must be a boolean; received ${formatValue(options.shuffle)}.`,
+        );
+    }
+
+    if (options.random !== undefined && typeof options.random !== "function") {
+        throw new TypeError(
+            `arrayMixer option "random" must be a function; received ${formatValue(options.random)}.`,
         );
     }
 
@@ -119,9 +131,16 @@ const validateEntries = <T>(entries: unknown[]): MixEntry<T>[] =>
         return entry as unknown as MixEntry<T>;
     });
 
-const shuffleArray = <T>(arr: T[]): T[] => {
+const shuffleArray = <T>(arr: T[], random: () => number): T[] => {
     for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const value = random();
+        // A value outside [0, 1) would index past the array and lose items.
+        if (typeof value !== "number" || !(value >= 0 && value < 1)) {
+            throw new RangeError(
+                `arrayMixer option "random" must return a number in [0, 1); received ${formatValue(value)}.`,
+            );
+        }
+        const j = Math.floor(value * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
@@ -139,6 +158,11 @@ const shuffleArray = <T>(arr: T[]): T[] => {
  * @example With options:
  * ```ts
  * arrayMixer([2, photos], [1, ads], { limit: 10, shuffle: true });
+ * ```
+ *
+ * @example Reproducible shuffle:
+ * ```ts
+ * arrayMixer([2, photos], [1, ads], { shuffle: true, random: seededRandom });
  * ```
  *
  * The options argument must be a plain object and may be `undefined`.
@@ -171,7 +195,9 @@ export function arrayMixer<T>(...args: AnyMixArgs<T>): T[] {
     const states: SourceState[] = entries.map(([, original]) => {
         let state = stateByOriginal.get(original);
         if (!state) {
-            const items = options.shuffle ? shuffleArray([...original]) : [...original];
+            const items = options.shuffle
+                ? shuffleArray([...original], options.random ?? Math.random)
+                : [...original];
             state = { items, consumed: 0, skipped: false };
             stateByOriginal.set(original, state);
         }

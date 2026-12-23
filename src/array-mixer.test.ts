@@ -113,16 +113,16 @@ describe("arrayMixer (options)", () => {
     test("shuffle does not mutate the original array", () => {
         const original = [1, 2, 3, 4, 5];
         const snapshot = [...original];
-        arrayMixer([5, original], { shuffle: true });
+        const mixed = arrayMixer([5, original], { shuffle: true, random: () => 0 });
+        expect(mixed).not.toEqual(snapshot);
         expect(original).toEqual(snapshot);
     });
 
-    test("shuffle reorders inputs deterministically when Math.random is mocked", () => {
+    test("shuffle uses Math.random by default", () => {
         const spy = vi.spyOn(Math, "random").mockReturnValue(0);
         try {
-            const mixed = arrayMixer([3, [1, 2, 3]], { shuffle: true });
-            expect(mixed).toHaveLength(3);
-            expect(mixed.sort()).toEqual([1, 2, 3]);
+            expect(arrayMixer([3, [1, 2, 3]], { shuffle: true })).toEqual([2, 3, 1]);
+            expect(spy).toHaveBeenCalledTimes(2);
         } finally {
             spy.mockRestore();
         }
@@ -195,7 +195,7 @@ describe("arrayMixer (options argument)", () => {
 
     test("rejects unknown option names instead of ignoring them", () => {
         expect(() => arrayMixer([1, colors], { limt: 2 } as never)).toThrow(
-            'arrayMixer received an unknown option "limt"; valid options are "limit", "shuffle", and "fill".',
+            'arrayMixer received an unknown option "limt"; valid options are "limit", "shuffle", "fill", and "random".',
         );
         expect(() => arrayMixer([1, colors], { Limit: 2 } as never)).toThrow(
             'arrayMixer received an unknown option "Limit"',
@@ -301,4 +301,65 @@ describe("arrayMixer (types)", () => {
             arrayMixer([2, photos], [1, ads], { limt: 3 });
         }).toThrow(TypeError);
     });
+});
+
+describe("arrayMixer (shuffle with a custom random generator)", () => {
+    // mulberry32: a small seeded generator, enough for reproducible tests.
+    const seeded = (seed: number) => () => {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    test("applies Fisher-Yates with the values the generator returns", () => {
+        const shuffled = (random: () => number) =>
+            arrayMixer([4, [1, 2, 3, 4]], { shuffle: true, random });
+
+        expect(shuffled(() => 0)).toEqual([2, 3, 4, 1]);
+        expect(shuffled(() => 0.5)).toEqual([1, 4, 2, 3]);
+        expect(shuffled(() => 0.999)).toEqual([1, 2, 3, 4]);
+    });
+
+    test("draws one value per swap and shuffles each source only once", () => {
+        const random = vi.fn(() => 0);
+        const shared = [1, 2, 3];
+
+        const mixed = arrayMixer([1, shared], [1, ["a", "b"]], [1, shared], { shuffle: true, random });
+
+        expect(random).toHaveBeenCalledTimes(3);
+        expect(mixed).toEqual([2, "b", 3, 1, "a"]);
+    });
+
+    test("is reproducible with a seeded generator", () => {
+        const items = Array.from({ length: 50 }, (_, index) => index);
+        const shuffled = (seed: number) =>
+            arrayMixer([50, items], { shuffle: true, random: seeded(seed) });
+
+        expect(shuffled(42)).toEqual(shuffled(42));
+        expect(shuffled(7)).not.toEqual(shuffled(42));
+        expect([...shuffled(42)].sort((a, b) => a - b)).toEqual(items);
+    });
+
+    test("ignores the generator when shuffle is off", () => {
+        const random = vi.fn(() => 0);
+
+        expect(arrayMixer([3, [1, 2, 3]], { random })).toEqual([1, 2, 3]);
+        expect(random).not.toHaveBeenCalled();
+    });
+
+    test("rejects a generator that is not a function", () => {
+        expect(() => arrayMixer([1, colors], { shuffle: true, random: 42 as never })).toThrow(
+            'arrayMixer option "random" must be a function; received 42.',
+        );
+    });
+
+    test.each([1, 1.5, -0.1, Number.NaN, "0.5"])(
+        "rejects a generator that returns %s instead of a number in [0, 1)",
+        (value) => {
+            expect(() =>
+                arrayMixer([3, [1, 2, 3]], { shuffle: true, random: () => value as number }),
+            ).toThrow(RangeError);
+        },
+    );
 });
