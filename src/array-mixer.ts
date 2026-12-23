@@ -18,6 +18,9 @@ export type MixedItem<Entries extends readonly MixEntry<unknown>[]> = Entries[nu
  * - `"repeat"`: keep cycling from the start of the array. Default when `limit` is set.
  * - `"skip"`: stop emitting from that group; continue with the others. Default otherwise.
  * - `"stop"`: end the result immediately.
+ *
+ * An empty source counts as run out from the start: `"stop"` ends the result
+ * when it is reached, `"repeat"` and `"skip"` leave it out.
  */
 export type FillStrategy = "repeat" | "skip" | "stop";
 
@@ -226,6 +229,9 @@ export function arrayMixer<T>(...args: AnyMixArgs<T>): T[] {
             const arr = state.items;
             const count = counts[i];
             if (arr.length === 0) {
+                // An empty source has nothing to give from the start: "stop"
+                // ends here, the other strategies leave it out.
+                if (fill === "stop") return result;
                 state.skipped = true;
                 continue;
             }

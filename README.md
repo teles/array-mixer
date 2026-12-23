@@ -172,6 +172,8 @@ interface MixerOptions {
 
 Without `limit`, the result contains every item of every source exactly once, even when the counts do not match the array sizes. With `limit`, sources cycle so the result reaches the requested length.
 
+An empty source is left out by `"repeat"` and `"skip"`. With `"stop"`, the result ends as soon as an empty source is reached.
+
 Invalid runtime input throws clear errors:
 
 - `count` must be a positive integer.

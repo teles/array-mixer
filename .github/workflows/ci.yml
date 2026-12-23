@@ -30,8 +30,8 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Test
-        run: pnpm run test
+      - name: Test with coverage
+        run: pnpm run coverage
 
       - name: Build
         run: pnpm run build

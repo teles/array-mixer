@@ -127,6 +127,48 @@ describe("arrayMixer (default fill)", () => {
     });
 });
 
+describe("arrayMixer (empty sources)", () => {
+    const cases: Array<[string, Array<[number, number[]]>]> = [
+        ["first", [[1, []], [1, [1, 2, 3]]]],
+        ["last", [[1, [1, 2, 3]], [1, []]]],
+        ["in the middle", [[1, [1, 2]], [1, []], [1, [8, 9]]]],
+    ];
+
+    test.each([
+        ["first", []],
+        ["last", [1]],
+        ["in the middle", [1]],
+    ])("fill='stop' ends the result when it reaches an empty source placed %s", (position, expected) => {
+        const [, entries] = cases.find(([name]) => name === position)!;
+        expect(arrayMixer(...entries, { fill: "stop", limit: 6 })).toEqual(expected);
+        expect(arrayMixer(...entries, { fill: "stop" })).toEqual(expected);
+    });
+
+    test.each([
+        ["first", [1, 2, 3]],
+        ["last", [1, 2, 3]],
+        ["in the middle", [1, 8, 2, 9]],
+    ])("fill='skip' leaves out an empty source placed %s", (position, expected) => {
+        const [, entries] = cases.find(([name]) => name === position)!;
+        expect(arrayMixer(...entries, { fill: "skip", limit: 6 })).toEqual(expected);
+        expect(arrayMixer(...entries)).toEqual(expected);
+    });
+
+    test.each([
+        ["first", [1, 2, 3, 1, 2, 3]],
+        ["last", [1, 2, 3, 1, 2, 3]],
+        ["in the middle", [1, 8, 2, 9, 1, 8]],
+    ])("fill='repeat' leaves out an empty source placed %s and cycles the others", (position, expected) => {
+        const [, entries] = cases.find(([name]) => name === position)!;
+        expect(arrayMixer(...entries, { limit: 6 })).toEqual(expected);
+    });
+
+    test("returns an empty array when every source is empty", () => {
+        expect(arrayMixer([1, []], [2, []], { limit: 5 })).toEqual([]);
+        expect(arrayMixer([1, []], { fill: "stop" })).toEqual([]);
+    });
+});
+
 describe("arrayMixer (options)", () => {
     test("limit forces a fixed result length", () => {
         const mixed = arrayMixer([2, colors], [1, animals], { limit: 6 });
@@ -273,6 +315,14 @@ describe("arrayMixer (options argument)", () => {
             "arrayMixer options must be a plain object; received an instance of Config.",
         );
         expect(() => arrayMixer([1, colors], Object.create({ limit: 1 }) as never)).toThrow(TypeError);
+    });
+
+    test("describes a non-plain object that has no constructor", () => {
+        const orphan = Object.create(Object.create(Object.create(null)));
+
+        expect(() => arrayMixer([1, colors], orphan as never)).toThrow(
+            "arrayMixer options must be a plain object; received an instance of Object.",
+        );
     });
 
     test("only reads options from the last position", () => {
