@@ -1,4 +1,5 @@
 // Assembles the GitHub Pages site in _site/. Run from the repository root after `pnpm build`.
+import { createHash } from "node:crypto";
 import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 
@@ -32,6 +33,9 @@ const pages = {
     "playground/index.html": readFileSync("playground/index.html", "utf8"),
 };
 
+/** The path in the site that a reference found in a page points to. */
+const targetOf = (page, reference) => posix.join(posix.dirname(page), reference, reference.endsWith("/") ? "index.html" : "");
+
 // Every local file a page loads must be part of the site.
 const published = new Set(["index.html", ...Object.keys(files)]);
 const broken = [];
@@ -42,9 +46,7 @@ for (const [page, html] of Object.entries(pages)) {
 
     // Attributes that load a file, and imports in inline module scripts.
     for (const [, reference] of markup.matchAll(/\s(?:src|href|from)\s*=?\s*"([^"#:]+)"/g)) {
-        const target = posix.join(posix.dirname(page), reference, reference.endsWith("/") ? "index.html" : "");
-
-        if (!published.has(target)) {
+        if (!published.has(targetOf(page, reference))) {
             broken.push(`${page} -> ${reference}`);
         }
     }
@@ -68,6 +70,32 @@ for (const [target, source] of Object.entries(files)) {
     }
 }
 
-writeFileSync("_site/index.html", home);
+// The pages refer to each file they load by an address that carries a fingerprint of
+// its content (`tailwind.css?v=1a2b3c4d5e`). Browsers and the CDN keep stylesheets and
+// scripts for hours and pages for minutes: without this, a returning visitor gets the
+// new page with the files of the previous deploy.
+const fingerprints = new Map(
+    Object.entries(files)
+        .filter(([target]) => !(target in pages))
+        .map(([target, source]) => [target, createHash("sha256").update(readFileSync(source)).digest("hex").slice(0, 10)]),
+);
 
-process.stdout.write(`Site ready in _site/ (${published.size} files, local references checked).\n`);
+/** A reference as the published page writes it: with the fingerprint when it loads a file, unchanged when it links to a page. */
+const withFingerprint = (page, reference) => {
+    const fingerprint = fingerprints.get(targetOf(page, reference));
+
+    return fingerprint ? `${reference}?v=${fingerprint}` : reference;
+};
+
+// The same references the check above follows. Template literals match first and are
+// kept as they are, so code samples stay untouched.
+const references = /`[^`]*`|(\s(?:src|href|from)\s*=?\s*")([^"#:]+)"/gs;
+
+for (const [page, html] of Object.entries(pages)) {
+    writeFileSync(
+        posix.join("_site", page),
+        html.replace(references, (match, opening, reference) => (reference ? `${opening}${withFingerprint(page, reference)}"` : match)),
+    );
+}
+
+process.stdout.write(`Site ready in _site/ (${published.size} files, local references checked, ${fingerprints.size} fingerprinted).\n`);
