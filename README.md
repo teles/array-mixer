@@ -25,13 +25,8 @@
 - [Playground and docs](#playground-and-docs)
 - [Examples](#examples)
 - [API](#api)
-  - [`arrayMixer(...entries, options?)`](#arraymixerentries-options)
-  - [`MixEntry<T>`](#mixentryt)
-  - [`MixerOptions`](#mixeroptions)
 - [TypeScript support](#typescript-support)
 - [Upgrading](#upgrading)
-  - [Upgrading from 1.x](#upgrading-from-1x)
-  - [Upgrading from 0.x](#upgrading-from-0x)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -41,20 +36,7 @@
 npm install array-mixer
 ```
 
-pnpm, yarn and bun work the same way.
-
-```ts
-import { arrayMixer } from "array-mixer";
-```
-
-CommonJS, ESM, and a UMD bundle are all shipped. For a `<script>` tag:
-
-```html
-<script src="https://unpkg.com/array-mixer/release/array-mixer.umd.js"></script>
-<script>
-  const mixed = ArrayMixer.arrayMixer([2, photos], [1, ads]);
-</script>
-```
+pnpm, yarn and bun work the same way. CommonJS, ESM, and a UMD bundle are all shipped.
 
 ## Quick start
 
@@ -73,6 +55,15 @@ arrayMixer([2, photos], [1, ads]);
 Two photos, then one ad, and again until every item is used. This is the call the animation at the top shows.
 
 The arrays you pass in are not changed, and a call takes any number of tuples.
+
+Without a bundler, load the UMD build with a `<script>` tag:
+
+```html
+<script src="https://unpkg.com/array-mixer/release/array-mixer.umd.js"></script>
+<script>
+  const mixed = ArrayMixer.arrayMixer([2, photos], [1, ads]);
+</script>
+```
 
 ## Playground and docs
 

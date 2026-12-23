@@ -100,7 +100,7 @@ describe("the README", () => {
         const headings = new Set([...readme.matchAll(/^#{2,3} (.+)$/gm)].map(([, heading]) => anchorOf(heading)));
         const links = [...readme.matchAll(/\]\(#([^)]+)\)/g)].map(([, anchor]) => anchor);
 
-        expect(links.length).toBeGreaterThan(10);
+        expect(links.length).toBeGreaterThan(5);
         expect(links.filter((anchor) => !headings.has(anchor))).toEqual([]);
     });
 
