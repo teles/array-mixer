@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>ArrayMixer</strong> is a tiny TypeScript-friendly utility (&lt; 1&nbsp;kB gzipped) for interleaving any number of arrays in a fully customizable order.<br>
+  <strong>ArrayMixer</strong> is a tiny TypeScript-friendly utility (about 1.3&nbsp;kB gzipped) for interleaving any number of arrays in a fully customizable order.<br>
   Powerful, dependency-free, and easy to use.
 </p>
 
