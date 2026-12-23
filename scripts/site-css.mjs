@@ -1,47 +1,37 @@
 // Builds site-assets/tailwind.css from the classes used in docs/ and playground/.
-// With --check, builds to a temporary file and fails when the committed file differs.
+// With --check, fails when the committed file differs from a fresh build.
+// Run from the repository root.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFileSync, writeFileSync } from "node:fs";
 
 // The pages were written against this version; keep it exact so the output is reproducible.
 const tailwind = "tailwindcss@3.4.17";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-const committed = join(root, "site-assets/tailwind.css");
-const check = process.argv.includes("--check");
-const temporary = check ? mkdtempSync(join(tmpdir(), "site-css-")) : undefined;
-const output = temporary ? join(temporary, "tailwind.css") : committed;
-
-const { status } = spawnSync(
+// Without --output, Tailwind prints the stylesheet to stdout. --silent keeps pnpm's own output out of it.
+const build = spawnSync(
     "pnpm",
     [
+        "--silent",
         "dlx",
         tailwind,
         "--config",
         "site-assets/tailwind.config.cjs",
         "--input",
         "site-assets/tailwind.input.css",
-        "--output",
-        output,
         "--minify",
     ],
-    { cwd: root, stdio: "inherit", shell: process.platform === "win32" },
+    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], shell: process.platform === "win32" },
 );
 
-if (status !== 0) {
-    process.exitCode = status ?? 1;
-} else if (temporary) {
-    const upToDate = readFileSync(output).equals(readFileSync(committed));
-
-    console.log(
-        upToDate
-            ? "site-assets/tailwind.css is up to date."
-            : "site-assets/tailwind.css is out of date. Run `pnpm site:css` and commit the result.",
-    );
-    process.exitCode = upToDate ? 0 : 1;
+if (build.status !== 0 || !build.stdout.includes("tailwindcss v")) {
+    process.stderr.write("Tailwind did not produce a stylesheet.\n");
+    process.exitCode = 1;
+} else if (!process.argv.includes("--check")) {
+    writeFileSync("site-assets/tailwind.css", build.stdout);
+    process.stdout.write("Wrote site-assets/tailwind.css.\n");
+} else if (build.stdout === readFileSync("site-assets/tailwind.css", "utf8")) {
+    process.stdout.write("site-assets/tailwind.css is up to date.\n");
+} else {
+    process.stderr.write("site-assets/tailwind.css is out of date. Run `pnpm site:css` and commit the result.\n");
+    process.exitCode = 1;
 }
-
-if (temporary) rmSync(temporary, { recursive: true, force: true });
