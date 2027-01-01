@@ -58,6 +58,12 @@ jobs:
             - name: Build
               run: pnpm run build
 
+            - name: Check bundle size
+              run: pnpm run check:size
+
+            - name: Check package exports and types
+              run: pnpm run check:exports
+
             - name: Configure release git author
               run: |
                   git config user.name "github-actions[bot]"
